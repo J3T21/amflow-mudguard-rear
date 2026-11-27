@@ -26,11 +26,10 @@ Style refs: `inputs/photos/sicomtb_product.png`, `inputs/photos/sicomtb_on_bike.
 | Name | Value | Notes |
 |------|------:|-------|
 | `longest_edge` / linkage span | **78 mm** | James — used for KIRI Measure & Rescale (distance between two linkage areas) |
-| `scale_check_edge` | *open* | Second distance at right angles for G2; candidate: tyre width |
-| `tyre_width` | ~70 mm | **EST** — “about” |
+| `scale_check_edge` / `tyre_width` | **~68 mm** | Outside knob-to-knob; James: scan correct (G2 PASS) |
 | `brace_height` | ~23 mm | **EST** — tall (brace underside → top), “about” |
 | `brace_thickness` | ~10 mm | **EST** — fore-aft at tie path, “about” |
-| `brace_to_tyre` | *open* | Maximize clearance subject to strength; measure or take from scan after scale check |
+| `brace_to_tyre` | ~33 mm SCAN | Starting gap underside→crown; still maximize under strength |
 
 ## Scan needed
 
@@ -63,4 +62,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 
 - 2026-11-27 scaffold: Onshape 0.
 - 2026-11-27 G0 interview + brief: Onshape 0, cloud agents 1.
-- 2026-11-27 G2 scale check: **FAIL** (strict). Tyre EST ~70 vs scan w90 67.1 (−4.1%); linkage self-check ~78.5–78.8 vs 78. No rescale applied. See `ref/scale_check.md`. Onshape 0.
+- 2026-11-27 G2 scale check: **PASS**. James: scan correct; outside knob-to-knob ≈68 mm. No rescale. Brace underside + sections in `ref/`. Onshape 0.

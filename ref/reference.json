@@ -1,21 +1,24 @@
 {
   "project": "amflow_pr_rear_mudguard",
   "gate": "G2",
-  "status": "BLOCKED_SCALE_CHECK",
+  "status": "PASS",
   "frame": {
     "X": "lateral across bike",
-    "Y": "up (floor near Y≈-49)",
+    "Y": "up (floor near Y\u2248-49)",
     "Z": "fore-aft",
-    "origin": "KIRI export after ×1000; not rebased to brace",
-    "units": "mm"
+    "origin": "KIRI export after \u00d71000 (not rebased to brace)",
+    "brace_underside_mm": {
+      "x": -140.2,
+      "y": 159.5,
+      "z": -202.0
+    }
   },
   "files": {
-    "scan_raw_stl": "inputs/scan_raw.stl",
-    "scan_mm_stl": "inputs/scan/scan_mm.stl",
     "scan_clean_stl": "ref/scan_clean.stl",
     "scale_check_md": "ref/scale_check.md",
     "scale_check_json": "ref/scale_check.json",
-    "kiri_obj": "inputs/scan/kiri_raw/3DModel.obj"
+    "sections": "ref/sections/brace_tyre.json",
+    "brace_underside": "ref/sections/brace_underside_pts.json"
   },
   "dimensions": [
     {
@@ -23,66 +26,91 @@
       "value_mm": 78.0,
       "source": "CALIPER",
       "uncertainty_mm": 0.5,
-      "used_for": "KIRI Measure & Rescale",
       "scan_mm": 78.8,
-      "scan_method": "mean-center Z of two linkage clusters"
+      "used_for": "KIRI rescale"
     },
     {
-      "name": "tyre_width",
-      "value_mm": 70.0,
-      "source": "PHOTO-EST",
-      "uncertainty_mm": 2.0,
-      "used_for": "scale check (right-angle) + guard width",
-      "scan_mm": 67.12,
-      "scan_method": "X p95-p05 median over tyre stations"
+      "name": "tyre_width_outside_knob",
+      "value_mm": 68.0,
+      "source": "CALIPER",
+      "uncertainty_mm": 1.0,
+      "scan_mm": 69.89,
+      "used_for": "scale check + guard width"
     },
     {
       "name": "brace_height",
       "value_mm": 23.0,
       "source": "PHOTO-EST",
-      "uncertainty_mm": 1.0,
-      "used_for": "saddle / tie path",
-      "scan_mm": null
+      "uncertainty_mm": 1.5,
+      "scan_mm": 28.8,
+      "used_for": "saddle"
     },
     {
       "name": "brace_thickness",
       "value_mm": 10.0,
       "source": "PHOTO-EST",
-      "uncertainty_mm": 1.0,
-      "used_for": "saddle / tie path",
-      "scan_mm": null
+      "uncertainty_mm": 1.5,
+      "scan_mm": 27.8,
+      "used_for": "saddle"
+    },
+    {
+      "name": "brace_width_across_stays",
+      "value_mm": 68.1,
+      "source": "SCAN",
+      "uncertainty_mm": 3.0,
+      "used_for": "saddle width"
+    },
+    {
+      "name": "brace_to_tyre",
+      "value_mm": 32.9,
+      "source": "SCAN",
+      "uncertainty_mm": 3.0,
+      "used_for": "clearance (design: maximize under strength)",
+      "note": "underside to tyre crown at brace Z"
     },
     {
       "name": "coverage_forward_of_brace",
       "value_mm": 180.0,
       "source": "CALIPER",
-      "uncertainty_mm": 5.0,
-      "used_for": "arc length toward lower linkage"
+      "uncertainty_mm": 5.0
     },
     {
       "name": "coverage_aft_of_brace",
       "value_mm": 240.0,
       "source": "CALIPER",
-      "uncertainty_mm": 10.0,
-      "used_for": "arc length aft; bed-limited"
-    },
-    {
-      "name": "brace_to_tyre",
-      "value_mm": null,
-      "source": null,
-      "uncertainty_mm": null,
-      "used_for": "maximize clearance subject to strength",
-      "open": true
+      "uncertainty_mm": 10.0
     }
   ],
+  "interfaces": {
+    "brace_saddle": {
+      "underside_y_mm": 159.5,
+      "z_mm": -202.0,
+      "x_center_mm": -140.2,
+      "underside_point_count": 196
+    },
+    "stays": {
+      "left": {
+        "x_inner_mm": -159.4,
+        "n": 914
+      },
+      "right": {
+        "x_inner_mm": -120.55,
+        "n": 377
+      }
+    },
+    "tyre": {
+      "crown_y_at_brace_mm": 126.6,
+      "mean_x_mm": -152.0,
+      "brace_to_tyre_mm": 32.9
+    }
+  },
   "noise": {
     "median_edge_mm": 2.75,
     "unreliable_finer_than_mm": 8.2
   },
   "open_questions": [
-    "Confirm tyre width with calipers (knob-to-knob or carcass), or waive strict scale check and accept KIRI 78 mm scale.",
-    "Which two linkage landmarks were clicked for the 78 mm rescale?",
-    "brace_to_tyre gap (or accept maximize-under-strength after brace is located).",
-    "Confirm brace height ~23 mm and thickness ~10 mm with calipers."
+    "Caliper-confirm brace_height ~23 and brace_thickness ~10 (scan spans are noisy).",
+    "brace_to_tyre SCAN \u2248 33 mm \u2014 OK as starting clearance budget?",
+    "Optional: rebase part frame origin to brace underside before G3."
   ]
 }

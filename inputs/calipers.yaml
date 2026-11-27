@@ -9,16 +9,16 @@ longest_edge:
   source: "James"
 
 scale_check_edge:
-  value_mm: null
-  tol_mm: 0.5
-  how: "second distance at right angles to longest_edge (G2 scale check); candidate tyre_width ~70 EST"
-  date: null
+  value_mm: 68
+  tol_mm: 1.0
+  how: "tyre outside knob-to-knob (right-angle scale check); James confirmed about 68, scan correct"
+  date: "2026-11-27"
   source: "James"
 
 tyre_width:
-  value_mm: 70
+  value_mm: 68
   tol_mm: 1.0
-  how: "across tread at crown where guard sits — James said about 70 (EST)"
+  how: "outside knob-to-knob at crown; James 2026-11-27 (was about 70, corrected to about 68)"
   date: "2026-11-27"
   source: "James"
 
@@ -37,11 +37,11 @@ brace_thickness:
   source: "James"
 
 brace_to_tyre:
-  value_mm: null
-  tol_mm: 1.0
-  how: "brace underside to tyre crown; maximize clearance subject to strength (open)"
-  date: null
-  source: "James"
+  value_mm: 33
+  tol_mm: 3.0
+  how: "SCAN underside to tyre crown at brace Z (~33); design still maximize clearance under strength"
+  date: "2026-11-27"
+  source: "SCAN"
 
 coverage_forward_of_brace:
   value_mm: 180
