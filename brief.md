@@ -63,3 +63,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 
 - 2026-11-27 scaffold: Onshape 0.
 - 2026-11-27 G0 interview + brief: Onshape 0, cloud agents 1.
+- 2026-11-27 G2 scale check: **FAIL** (strict). Tyre EST ~70 vs scan w90 67.1 (−4.1%); linkage self-check ~78.5–78.8 vs 78. No rescale applied. See `ref/scale_check.md`. Onshape 0.

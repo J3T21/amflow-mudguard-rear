@@ -14,3 +14,16 @@ out/mcp/*.3mf
 joints/work/plate/
 joints/work/*.stl
 *.log
+# meshes: keep the working scan copies; ignore other dumps
+*.stl
+!inputs/scan_raw.stl
+!inputs/scan/scan_mm.stl
+!ref/scan_clean.stl
+*.obj
+!inputs/scan/kiri_raw/3DModel.obj
+*.mtl
+!inputs/scan/kiri_raw/3DModel.mtl
+*.3mf
+*.step
+*.stp
+*.ply

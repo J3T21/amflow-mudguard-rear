@@ -1,0 +1,146 @@
+{
+  "units": "mm",
+  "obj_conversion": "metres * 1000",
+  "mesh": {
+    "faces": 58328,
+    "verts": 29176,
+    "watertight": false,
+    "extents_mm": [
+      205.5,
+      306.33,
+      282.45
+    ],
+    "bounds_mm": [
+      [
+        -210.21,
+        -49.09,
+        -387.34
+      ],
+      [
+        -4.71,
+        257.24,
+        -104.89
+      ]
+    ]
+  },
+  "frame": {
+    "X": "lateral across bike (tyre width along X)",
+    "Y": "up (floor near Y\u2248-49)",
+    "Z": "fore-aft along wheel plane",
+    "origin": "KIRI export frame after \u00d71000 (not yet rebased to brace)"
+  },
+  "linkage_span_rescale_edge": {
+    "caliper_mm": 78.0,
+    "source": "CALIPER",
+    "scan_mean_center_mm": 78.8,
+    "scan_median_center_mm": 79.37,
+    "scan_mode_to_mode_best_mm": 78.54,
+    "error_mean_mm": 0.8,
+    "error_mean_pct": 1.02,
+    "method": "X\u2248-90\u00b118, two Z clusters (~-323 and ~-245), Y 50-120; also best mode-to-mode at X\u2248-60"
+  },
+  "tyre_width_scale_check": {
+    "caliper_mm": 70.0,
+    "source": "PHOTO-EST / verbal about",
+    "scan_w90_median_mm": 67.12,
+    "scan_w98_median_mm": 69.04,
+    "error_w90_mm": -2.88,
+    "error_w90_pct": -4.11,
+    "stations": [
+      {
+        "z": -275.0,
+        "n": 181,
+        "w90": 66.21,
+        "w98": 68.63
+      },
+      {
+        "z": -270.0,
+        "n": 184,
+        "w90": 65.53,
+        "w98": 68.92
+      },
+      {
+        "z": -265.0,
+        "n": 205,
+        "w90": 64.32,
+        "w98": 68.96
+      },
+      {
+        "z": -260.0,
+        "n": 228,
+        "w90": 65.76,
+        "w98": 67.84
+      },
+      {
+        "z": -255.0,
+        "n": 246,
+        "w90": 67.46,
+        "w98": 69.08
+      },
+      {
+        "z": -250.0,
+        "n": 247,
+        "w90": 66.78,
+        "w98": 68.63
+      },
+      {
+        "z": -245.0,
+        "n": 245,
+        "w90": 64.84,
+        "w98": 69.01
+      },
+      {
+        "z": -240.0,
+        "n": 245,
+        "w90": 66.33,
+        "w98": 68.11
+      },
+      {
+        "z": -235.0,
+        "n": 224,
+        "w90": 68.1,
+        "w98": 69.13
+      },
+      {
+        "z": -230.0,
+        "n": 202,
+        "w90": 68.49,
+        "w98": 70.5
+      },
+      {
+        "z": -135.0,
+        "n": 215,
+        "w90": 67.8,
+        "w98": 70.21
+      },
+      {
+        "z": -130.0,
+        "n": 203,
+        "w90": 69.24,
+        "w98": 71.7
+      },
+      {
+        "z": -125.0,
+        "n": 216,
+        "w90": 69.69,
+        "w98": 72.26
+      },
+      {
+        "z": -120.0,
+        "n": 257,
+        "w90": 67.61,
+        "w98": 69.65
+      }
+    ],
+    "pass_strict_0_5pct_or_0_3mm": false
+  },
+  "strict_criteria": "second caliper distance within 0.5% or 0.3 mm",
+  "verdict": "FAIL",
+  "do_not_rescale": true,
+  "implied_factors_if_forced": {
+    "from_tyre_w90_vs_70": 1.0429,
+    "from_linkage_mean_vs_78": 0.9899
+  },
+  "noise_proxy_median_edge_mm": 2.745,
+  "unreliable_finer_than_mm": 8.24
+}
