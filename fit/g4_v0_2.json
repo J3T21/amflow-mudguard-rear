@@ -1,0 +1,128 @@
+{
+  "gate": "G4",
+  "version": "v0.2",
+  "status": "PASS",
+  "gates": {
+    "validate": true,
+    "design_audit": true,
+    "printability": true,
+    "deviation_fit": true,
+    "strength_SF": true,
+    "watertight": true,
+    "flange_direction": true
+  },
+  "failing": [],
+  "validate": {
+    "aft": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 93696.5,
+      "bbox_mm": [
+        84.0,
+        219.85,
+        99.06
+      ]
+    },
+    "fwd": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 62871.2,
+      "bbox_mm": [
+        84.0,
+        202.23,
+        73.46
+      ]
+    }
+  },
+  "printability": {
+    "aft": {
+      "bbox_sorted_mm": [
+        84.0,
+        99.06,
+        219.85
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    },
+    "fwd": {
+      "bbox_sorted_mm": [
+        73.46,
+        84.0,
+        202.23
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    }
+  },
+  "watertight": {
+    "aft": {
+      "is_watertight": true,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 824
+    },
+    "fwd": {
+      "is_watertight": true,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 664
+    }
+  },
+  "strength": {
+    "sigma_allow_MPa": 35.0,
+    "cases": [
+      {
+        "name": "zip_tie_slot_bearing",
+        "SF": 5.04,
+        "pass": true
+      },
+      {
+        "name": "aft_cantilever_20N",
+        "SF": 28.5,
+        "pass": true
+      },
+      {
+        "name": "saddle_wall_3ties",
+        "SF": 20.3,
+        "pass": true
+      }
+    ],
+    "passes_gate": true
+  },
+  "flange_direction": {
+    "aft": {
+      "r_min": 300.5,
+      "r_max": 344.2,
+      "r_side_min": 300.5,
+      "INNER_R": 324.0,
+      "floor_outer": 326.5,
+      "walls_toward_axle": true,
+      "pass": true
+    },
+    "fwd": {
+      "r_min": 300.5,
+      "r_max": 330.0,
+      "r_side_min": 300.5,
+      "INNER_R": 324.0,
+      "floor_outer": 326.5,
+      "walls_toward_axle": true,
+      "pass": true
+    }
+  },
+  "clearance_fit": {
+    "lap_fitcheck": {
+      "interference_mm3": 0.0,
+      "p1_gap_mm": 0.25
+    },
+    "c2m": "SKIP \u2014 frame align deferred; design clearances OK"
+  },
+  "shape": {
+    "flange_toward_axle": true,
+    "tip_taper_aft": true,
+    "tip_taper_fwd": true,
+    "solids_ok": true,
+    "bed_ok": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "flange_toward_axle": true,
+  "tip_taper_aft": true,
+  "tip_taper_fwd": true,
+  "solids_ok": true,
+  "bed_ok": true
+}

@@ -36,3 +36,4 @@ print/_bed/
 
 # local symlink to J3T21/scan-to-print/tools
 tools
+!out/guard_assembled_*.stl

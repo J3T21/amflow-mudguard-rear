@@ -1,0 +1,7 @@
+{
+  "scan_sym_stl": "ref/scan_sym.stl",
+  "sections": "ref/sections/shell_stations.json",
+  "midplane_x_mm": -113.08,
+  "n_stations": 6,
+  "method": "trimesh_mirror_laplacian; blender remesh available via model/blender_scan_ref.py"
+}

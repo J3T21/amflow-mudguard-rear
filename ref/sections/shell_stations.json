@@ -1,0 +1,70 @@
+{
+  "frame": "scan_KIRI_mm",
+  "note": "reference only \u2014 trimesh mirror+smooth of scan_clean",
+  "midplane_x_mm": -113.08,
+  "brace_mm": {
+    "x": -140.2,
+    "y": 159.5,
+    "z": -202.0
+  },
+  "stations": [
+    {
+      "z_mm": -322.0,
+      "dz_from_brace_mm": -120,
+      "n": 1380,
+      "tyre_half_w_mm": 98.44,
+      "brace_half_w_mm": 99.43,
+      "y_top_mm": 259.61,
+      "y_bot_mm": -45.81
+    },
+    {
+      "z_mm": -282.0,
+      "dz_from_brace_mm": -80,
+      "n": 1178,
+      "tyre_half_w_mm": 82.32,
+      "brace_half_w_mm": null,
+      "y_top_mm": 259.71,
+      "y_bot_mm": -51.42
+    },
+    {
+      "z_mm": -242.0,
+      "dz_from_brace_mm": -40,
+      "n": 864,
+      "tyre_half_w_mm": 37.94,
+      "brace_half_w_mm": null,
+      "y_top_mm": 259.43,
+      "y_bot_mm": -51.44
+    },
+    {
+      "z_mm": -202.0,
+      "dz_from_brace_mm": 0,
+      "n": 1704,
+      "tyre_half_w_mm": 83.56,
+      "brace_half_w_mm": 72.81,
+      "y_top_mm": 259.71,
+      "y_bot_mm": -51.35
+    },
+    {
+      "z_mm": -162.0,
+      "dz_from_brace_mm": 40,
+      "n": 1280,
+      "tyre_half_w_mm": 57.19,
+      "brace_half_w_mm": 40.59,
+      "y_top_mm": 233.56,
+      "y_bot_mm": -51.23
+    },
+    {
+      "z_mm": -122.0,
+      "dz_from_brace_mm": 80,
+      "n": 382,
+      "tyre_half_w_mm": 72.69,
+      "brace_half_w_mm": null,
+      "y_top_mm": 124.19,
+      "y_bot_mm": 42.85
+    }
+  ],
+  "design_hint": {
+    "SHIELD_HALF_W_from_tyre": 42,
+    "WAIST_HALF_W_at_brace": 36
+  }
+}

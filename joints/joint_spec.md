@@ -1,4 +1,4 @@
-# G5 joint spec — Amflow PR rear mudguard v0.1
+# G5 joint spec — Amflow PR rear mudguard v0.1 / v0.2
 
 Date: 2026-11-27 (Europe/London). Model: `model/rear_guard.py` VERSION `v0.1`.
 
@@ -87,3 +87,8 @@ Thin brace-station strip (θ ≈ ±`LAP_ALONG`), full width through the three ti
 - Coupons: `joints/joint_coupons.py` → `joints/out/coupon_plate_v0_1.{stl,step}`
 - G4: `fit/g4_v0_1.json`
 - Practicality: `fit/v0_1/practicality.md`
+
+
+## v0.2 note
+
+Shell U flipped (flanges toward tyre); tip taper + waist. Join/hardware unchanged. Practicality: `fit/v0_2/practicality.md`.

@@ -1,0 +1,67 @@
+{
+  "version": "v0.2",
+  "params": {
+    "TYRE_R": 302.0,
+    "INNER_R": 324.0,
+    "TYRE_CLEARANCE": 22.0,
+    "FWD_ARC": 180.0,
+    "AFT_ARC": 200.0,
+    "SHIELD_HALF_W": 42.0,
+    "TIP_HALF_W": 28.0,
+    "WAIST_HALF_W": 34.0,
+    "SIDEWALL_H": 26.0,
+    "SHELL_T": 2.5,
+    "flange_direction": "toward_axle"
+  },
+  "pieces": {
+    "aft": {
+      "stl": "out/guard_aft_v0_2.stl",
+      "step": "out/guard_aft_v0_2.step",
+      "volume_mm3": 93619.7,
+      "volume_cm3": 93.62,
+      "bbox_mm": {
+        "size": [
+          84.0,
+          219.85,
+          99.06
+        ],
+        "min": [
+          -42.0,
+          -191.01,
+          245.04
+        ],
+        "max": [
+          42.0,
+          28.84,
+          344.1
+        ]
+      },
+      "solids": 1
+    },
+    "fwd": {
+      "stl": "out/guard_fwd_v0_2.stl",
+      "step": "out/guard_fwd_v0_2.step",
+      "volume_mm3": 62866.5,
+      "volume_cm3": 62.87,
+      "bbox_mm": {
+        "size": [
+          84.0,
+          202.23,
+          73.46
+        ],
+        "min": [
+          -42.0,
+          -28.18,
+          255.31
+        ],
+        "max": [
+          42.0,
+          174.05,
+          328.77
+        ]
+      },
+      "solids": 1
+    }
+  },
+  "assembled_stl": "out/guard_assembled_v0_2.stl"
+}

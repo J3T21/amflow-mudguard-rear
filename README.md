@@ -34,7 +34,7 @@ For this part repo the project folder is the **repo root** (not `projects/<name>
 - **G3** model v0.1 — `model/rear_guard.py` (aft + fwd). Rebuild: `.venv/bin/python model/rear_guard.py`.
 - **G4** — **PASS** (`fit/g4_v0_1.json`). AFT_ARC 240→200 mm; lap interference 0.
 - **G5** — **PASS** (`joints/joint_spec.md`, `fit/v0_1/practicality.md`).
-- **G6** — **PASS** — print files in `print/` (see `print/print_review_v0_1.md`).
+- **G6** — **PASS** v0.1 and **v0.2** (flanges fixed). See `print/print_review_v0_2.md`.
 
 ## Print (v0.1)
 
