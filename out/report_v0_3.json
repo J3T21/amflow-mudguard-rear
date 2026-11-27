@@ -1,0 +1,46 @@
+{
+  "version": "v0.3",
+  "style": "organic_loft_sicomtb",
+  "params": {
+    "INNER_R": 318.0,
+    "TYRE_CLEARANCE": 16.0,
+    "CROWN_RISE": 8.0,
+    "FLANGE_DROP": 26.0,
+    "SHIELD_HALF_W": 44.0,
+    "WAIST_HALF_W": 30.0,
+    "TIP_HALF_W": 24.0,
+    "FWD_ARC": 180.0,
+    "AFT_ARC": 200.0
+  },
+  "pieces": {
+    "aft": {
+      "stl": "out/guard_aft_v0_3.stl",
+      "step": "out/guard_aft_v0_3.step",
+      "volume_mm3": 165509.1,
+      "volume_cm3": 165.51,
+      "bbox_mm": {
+        "size": [
+          88.07,
+          222.55,
+          109.77
+        ]
+      },
+      "solids": 1
+    },
+    "fwd": {
+      "stl": "out/guard_fwd_v0_3.stl",
+      "step": "out/guard_fwd_v0_3.step",
+      "volume_mm3": 102850.2,
+      "volume_cm3": 102.85,
+      "bbox_mm": {
+        "size": [
+          88.1,
+          204.29,
+          80.67
+        ]
+      },
+      "solids": 1
+    }
+  },
+  "assembled_stl": "out/guard_assembled_v0_3.stl"
+}

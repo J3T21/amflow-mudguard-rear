@@ -1,5 +1,18 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v0.3 (organic loft)
+
+Sicomtb-style molded shell: lofted C-section wraps the tyre (26 mm flange drop),
+waist under the brace, tip taper. Not a box channel.
+
+```bash
+.venv/bin/python model/rear_guard.py   # → out/guard_{aft,fwd}_v0_3.stl
+```
+
+Print: `print/guard_{aft,fwd}_v0_3_sliced.3mf` (72D TPU, P1S).
+Gates: `fit/g4_v0_3.json`, `fit/v0_3/practicality.md`, `print/print_review_v0_3.md`.
+
+
 Rear mudguard for the Amflow PR Carbon. This is a scan-to-print part repo, laid out the same way as [fox-awl-front](https://github.com/J3T21/fox-awl-front).
 
 The pipeline (gates, checks, slicer) lives in [scan-to-print](https://github.com/J3T21/scan-to-print). Onshape is retired. Default material is **72D TPU** on a **Bambu P1S** (~250 mm usable).
