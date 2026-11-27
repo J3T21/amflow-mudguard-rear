@@ -1,13 +1,10 @@
-"""Amflow PR Carbon rear mudguard — Sicomtb-style, 72D TPU. v0.4
+"""Amflow PR Carbon rear mudguard — Sicomtb-style, 72D TPU. v0.5
 
-Design intent (from Sicomtb product + on-bike refs):
-  • Main body = *uniform* curved sheet along the tyre arc (shallow C).
-  • All stability from a molded **brace sock** under the seatstay brace —
-    a snug cradle that wraps the brace underside/sides; 3 zip ties over the
-    brace pull the sock tight (no stay zip-ties required).
-  • Soft edges, no box channel, no deep mid-arc sculpting.
+• Shell = continuous circular-arc **C** (one curve tip→tip, no flat/M).
+• Brace sock = curved cradle lofted along the scan brace underside
+  (round tube path), open upward; zip ties over the brace pull it tight.
 
-Part frame: axle origin; +Z brace; +Y fwd/linkage; θ = atan2(Y, Z).
+Part frame: axle origin; +Z brace; +Y fwd; θ = atan2(Y, Z).
 """
 from __future__ import annotations
 
@@ -15,38 +12,33 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 from build123d import *
 
-VERSION = "v0.4"
+VERSION = "v0.5"
 
 # ============================== PARAMS ==============================
 TYRE_R = 302.0                 # SCAN
-TYRE_WIDTH = 68.0              # CALIPER
-BRACE_TO_TYRE_SCAN = 32.9      # SCAN  underside→tyre crown
-TYRE_CLEARANCE = 18.0          # EST  uniform gap under shell
-INNER_R = TYRE_R + TYRE_CLEARANCE  # 320
-# --- uniform tyre-arc shell (Sicomtb body) ------------------------------------------------------
-SHELL_T = 2.4                  # EST  matches Sicomtb ~2.4 mm PP; we print 72D TPU
-SHIELD_HALF_W = 40.0           # EST  constant half-width (uniform curve)
-FLANGE_DROP = 12.0             # EST  modest side wrap — uniform, not deep sculpt
-CROWN_BULGE = 2.0              # EST  tiny soft crown (not a ridge)
-# --- coverage -----------------------------------------------------------------------------------
-FWD_ARC = 180.0                # CALIPER/BRIEF
-AFT_ARC = 200.0                # bed-safe
-# --- brace sock (the molded mount — Sicomtb stability) ------------------------------------------
-# Scan underside ≈ Z 334–336 across |X|≤35; Y contact ~±12 within probe band
-BRACE_WIDTH = 70.0             # SCAN  ±35 mm underside
-BRACE_T = 12.0                 # EST  fore-aft of brace bar at tie path
-BRACE_H = 18.0                 # EST  wrap-up height of sock cheeks
-BRACE_R_BOTTOM = TYRE_R + BRACE_TO_TYRE_SCAN  # 334.9 underside
-SOCK_GAP = 0.6                 # EST  snug sock clearance (heli-tape friendly)
+BRACE_TO_TYRE_SCAN = 32.9      # SCAN
+TYRE_CLEARANCE = 18.0          # EST
+INNER_R = TYRE_R + TYRE_CLEARANCE  # 320 — C crown inner
+# --- continuous C shell --------------------------------------------------------------------------
+SHELL_T = 2.4                  # EST
+SHIELD_HALF_W = 40.0           # EST  C tip half-width
+FLANGE_DROP = 14.0             # EST  tip below crown (toward axle)
+# --- coverage ------------------------------------------------------------------------------------
+FWD_ARC = 180.0
+AFT_ARC = 200.0
+# --- curved brace sock ---------------------------------------------------------------------------
+BRACE_TUBE_R = 6.0             # EST  brace bar equivalent radius
+SOCK_GAP = 0.7                 # EST  snug around curved brace
 SOCK_WALL = 2.4                # EST
-SOCK_LIP = 6.0                 # EST  lips that wrap onto brace sides
-SOCK_ALONG = 36.0              # EST  sock length along tyre arc (fore+aft of brace)
-# --- lap / ties (through both pieces, over brace) -----------------------------------------------
-LAP_ALONG = 28.0               # EST
-LAP_CLEARANCE = 0.30           # EST
-TIE_XS = (-24.0, 0.0, 24.0)    # EST  three ties across brace
+SOCK_OPEN_ABOVE = 8.0          # EST  how much top of tube sock is cut open
+BRACE_X_SPAN = 36.0            # SCAN  ± underside width used for loft
+# --- lap / ties ----------------------------------------------------------------------------------
+LAP_ALONG = 28.0
+LAP_CLEARANCE = 0.30
+TIE_XS = (-24.0, 0.0, 24.0)
 TIE_SLOT_L = 6.0
 TIE_SLOT_W = 2.4
 TIE_SLOT_RADIAL = 18.0
@@ -54,165 +46,151 @@ TIE_SLOT_RADIAL = 18.0
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
+BRACE_SOCK_JSON = ROOT / "ref" / "sections" / "brace_sock.json"
 
 
 def _deg(arc_mm: float, radius: float = INNER_R) -> float:
     return math.degrees(arc_mm / radius)
 
 
-def _uniform_section_face() -> Face:
-    """Shallow uniform C-section in XZ (Z = radial at θ=0)."""
-    hw = SHIELD_HALF_W
-    r_in = INNER_R
-    r_out = INNER_R + SHELL_T
-    r_crown = r_out + CROWN_BULGE
-    r_tip = r_in - FLANGE_DROP
-    pts_out = [
-        Vector(-hw, r_tip + SHELL_T * 0.5),
-        Vector(-hw * 0.7, r_out + CROWN_BULGE * 0.4),
-        Vector(0.0, r_crown),
-        Vector(hw * 0.7, r_out + CROWN_BULGE * 0.4),
-        Vector(hw, r_tip + SHELL_T * 0.5),
-    ]
-    pts_in = [
-        Vector(hw - SHELL_T * 0.3, r_tip),
-        Vector(hw * 0.55, r_in),
-        Vector(0.0, r_in),
-        Vector(-hw * 0.55, r_in),
-        Vector(-hw + SHELL_T * 0.3, r_tip),
-    ]
+def _c_arc_params() -> tuple[float, float, float]:
+    """Circle through crown (0, INNER_R) and tip (hw, INNER_R - drop)."""
+    hw, drop = SHIELD_HALF_W, FLANGE_DROP
+    num = hw**2 + (INNER_R - drop) ** 2 - INNER_R**2
+    cz = -num / (2 * drop)  # center Z (X=0)
+    R = INNER_R - cz
+    phi = math.atan2(hw, INNER_R - drop - cz)
+    return cz, R, phi
+
+
+def _c_section_face() -> Face:
+    """Closed face: continuous circular C, constant wall SHELL_T."""
+    cz, R, phi = _c_arc_params()
+
+    def pt(ang: float, rad_off: float = 0.0) -> Vector:
+        rr = R + rad_off
+        return Vector(rr * math.sin(ang), cz + rr * math.cos(ang))
+
+    n = 11
+    angs = np.linspace(-phi, phi, n)
     with BuildSketch(Plane.XZ) as sk:
         with BuildLine():
-            Spline(*pts_out)
-            Polyline(pts_out[-1], pts_in[0])
-            Spline(*pts_in)
-            Polyline(pts_in[-1], pts_out[0])
+            Spline(*[pt(a) for a in angs])  # inner tipL→tipR
+            Polyline(pt(phi), pt(phi, SHELL_T))
+            Spline(*[pt(a, SHELL_T) for a in angs[::-1]])  # outer tipR→tipL
+            Polyline(pt(-phi, SHELL_T), pt(-phi))
         make_face()
-    return sk.sketch.faces()[0]
+    faces = sk.sketch.faces()
+    if not faces:
+        raise RuntimeError("empty C section")
+    return faces[0]
 
 
 def _uniform_shield(theta0: float, theta1: float) -> Part:
-    """Revolve the uniform C-section along the tyre arc [θ0, θ1]."""
     lo, hi = min(theta0, theta1), max(theta0, theta1)
     span = hi - lo
     with BuildPart() as bp:
         with BuildSketch(Plane.XZ):
-            insert(_uniform_section_face())
+            insert(_c_section_face())
         revolve(axis=Axis.X, revolution_arc=span)
     return bp.part.rotate(Axis.X, -hi)
 
 
-def _brace_sock() -> Part:
-    """Molded sock under the seatstay brace — Sicomtb stability.
+def _brace_underside_profile() -> list[tuple[float, float]]:
+    """(x, z_underside) from scan JSON or baked fallback."""
+    if BRACE_SOCK_JSON.exists():
+        data = json.loads(BRACE_SOCK_JSON.read_text())
+        prof = data.get("profile_x_zmin") or []
+        if prof:
+            out = []
+            for row in prof:
+                x, z = float(row[0]), float(row[1])
+                if abs(x) <= BRACE_X_SPAN + 1:
+                    out.append((x, z))
+            if out:
+                return out
+        old = data.get("profile_x_zmin_zmax") or []
+        if old:
+            return [(float(r[0]), float(r[1])) for r in old if abs(r[0]) <= BRACE_X_SPAN + 1]
+    xs = np.linspace(-BRACE_X_SPAN, BRACE_X_SPAN, 19)
+    z0 = TYRE_R + BRACE_TO_TYRE_SCAN
+    return [(float(x), float(z0 - 2.0 * (x / BRACE_X_SPAN) ** 2)) for x in xs]
 
-    Floor follows the tyre arc (revolved pad) so the shell reads as one
-    continuous curve; cheeks wrap up around the brace sides; open cavity
-    nests the brace underside with SOCK_GAP. Zip ties over the brace pull
-    this sock tight — that is the whole mount.
-    """
-    brace_r = BRACE_R_BOTTOM
-    cav_w = BRACE_WIDTH + 2 * SOCK_GAP
-    cav_t = BRACE_T + 2 * SOCK_GAP
-    z_floor = brace_r - SOCK_GAP - SOCK_WALL
-    outer_w = cav_w + 2 * SOCK_WALL + 2 * SOCK_LIP
-    # Angular half-span of sock along tyre (~SOCK_ALONG/2 each side)
-    half_a = _deg(SOCK_ALONG / 2, radius=brace_r)
 
-    with BuildPart() as sock:
-        # Arc-following floor pad (uniform curve continuity under the brace)
-        with BuildSketch(Plane.XZ):
-            with Locations((0, z_floor)):
-                Rectangle(outer_w, SOCK_WALL + 1.0, align=(Align.CENTER, Align.MIN))
-        revolve(axis=Axis.X, revolution_arc=2 * half_a)
-        # Rotate so pad is centered on brace (θ=0)
-        # current span [0, 2*half_a] → shift by -half_a
-    floor = sock.part.rotate(Axis.X, -half_a)
+def _brace_centerline() -> tuple[np.ndarray, np.ndarray]:
+    prof = _brace_underside_profile()
+    xs = np.array([p[0] for p in prof])
+    zs = np.array([p[1] for p in prof])
+    mask = np.abs(xs) <= BRACE_X_SPAN + 0.1
+    xs, zs = xs[mask], zs[mask]
+    return xs, zs + BRACE_TUBE_R
 
-    with BuildPart() as sock:
-        insert(floor)
-        # Raised cheeks / cradle walls wrapping brace sides (U open upward)
-        wall_h = SOCK_WALL + BRACE_H + SOCK_LIP
-        for sign in (-1.0, 1.0):
-            x = sign * (cav_w / 2 + SOCK_WALL / 2)
-            with Locations((x, 0, z_floor)):
-                Box(
-                    SOCK_WALL + SOCK_LIP,
-                    cav_t + 2 * SOCK_WALL,
-                    wall_h,
-                    align=(Align.CENTER, Align.CENTER, Align.MIN),
-                )
-        # End walls (fore/aft of brace) — close the sock into a cradle
-        for sign in (-1.0, 1.0):
-            with Locations((0, sign * (cav_t / 2 + SOCK_WALL / 2), z_floor)):
-                Box(
-                    cav_w + 2 * SOCK_WALL,
-                    SOCK_WALL,
-                    wall_h * 0.85,
-                    align=(Align.CENTER, Align.CENTER, Align.MIN),
-                )
-        # Soft molded look
-        try:
-            fillet(sock.edges().filter_by(Axis.Z), 3.0)
-        except Exception:
-            pass
-        try:
-            fillet(sock.edges().filter_by(Axis.Y), 4.0)
-        except Exception:
-            pass
-        # Brace cavity — open upward
-        with Locations((0, 0, z_floor + SOCK_WALL)):
+
+def _loft_brace_tube(radius: float) -> Part:
+    xs, zc = _brace_centerline()
+    sections: list[Face] = []
+    for x, z in zip(xs, zc):
+        pl = Plane(origin=(float(x), 0.0, float(z)), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
+        with BuildSketch(pl) as sk:
+            Circle(radius)
+        sections.append(sk.sketch.faces()[0])
+    with BuildPart() as bp:
+        loft(sections)
+    return bp.part
+
+
+def _brace_cavity_cutters() -> tuple[Part, Part]:
+    """Inner curved tube + top-open box — subtract from thickened shell."""
+    r_inner = BRACE_TUBE_R + SOCK_GAP
+    inner = _loft_brace_tube(r_inner)
+    xs, zc = _brace_centerline()
+    z_cut = float(zc.min())
+    with BuildPart() as top:
+        with Locations((0, 0, z_cut + SOCK_OPEN_ABOVE + 30)):
             Box(
-                cav_w,
-                cav_t,
-                BRACE_H + SOCK_LIP + 6.0,
-                align=(Align.CENTER, Align.CENTER, Align.MIN),
-                mode=Mode.SUBTRACT,
+                BRACE_X_SPAN * 2 + 24,
+                (BRACE_TUBE_R + SOCK_GAP + SOCK_WALL) * 2 + 10,
+                70,
+                align=(Align.CENTER, Align.CENTER, Align.CENTER),
             )
-        # Soften cavity rim
-        try:
-            fillet(
-                sock.edges().filter_by(lambda e: abs(e.center().Z - (z_floor + SOCK_WALL)) < 1.5),
-                1.5,
-            )
-        except Exception:
-            pass
-
-    return sock.part
+    return inner, top.part
 
 
 def _lap_band(upper: bool) -> Part:
-    """Nesting lap at the brace joint. Upper on aft, lower on fwd."""
     a = _deg(LAP_ALONG)
-    brace_r = BRACE_R_BOTTOM
+    brace_r = TYRE_R + BRACE_TO_TYRE_SCAN
     if upper:
         r0 = INNER_R + SHELL_T + LAP_CLEARANCE
         thick = max(SHELL_T, brace_r - SOCK_GAP - r0)
-        half_w = SHIELD_HALF_W - 4.0
+        half_w = SHIELD_HALF_W - 6.0
         with BuildPart() as lap:
             with BuildSketch(Plane.XZ):
                 with Locations((0, r0)):
                     Rectangle(2 * half_w, thick, align=(Align.CENTER, Align.MIN))
             revolve(axis=Axis.X, revolution_arc=2 * a)
         return lap.part.rotate(Axis.X, -a)
-    else:
-        r0 = INNER_R
-        thick = SHELL_T
-        half_w = SHIELD_HALF_W - 6.0
-        extra = _deg(8.0)
-        span = 2 * a + extra
-        with BuildPart() as lap:
-            with BuildSketch(Plane.XZ):
-                with Locations((0, r0)):
-                    Rectangle(2 * half_w, thick, align=(Align.CENTER, Align.MIN))
-            revolve(axis=Axis.X, revolution_arc=span)
-        return lap.part.rotate(Axis.X, -(a + extra))
+    # Lower lap: mostly forward of brace so it nests under upper without
+    # colliding with the aft continuous C (which stops just aft of brace).
+    r0 = INNER_R
+    thick = SHELL_T
+    half_w = SHIELD_HALF_W - 8.0
+    back = _deg(6.0)   # small bite aft of brace for fuse/nest
+    fwd = a + _deg(10.0)
+    span = back + fwd
+    with BuildPart() as lap:
+        with BuildSketch(Plane.XZ):
+            with Locations((0, r0)):
+                Rectangle(2 * half_w, thick, align=(Align.CENTER, Align.MIN))
+        revolve(axis=Axis.X, revolution_arc=span)
+    return lap.part.rotate(Axis.X, -fwd)
 
 
 def _upper_lap_clearance_cut() -> Part:
+    """Subtract from fwd so aft upper lap nests above it."""
     a = _deg(LAP_ALONG + 2.0)
-    brace_r = BRACE_R_BOTTOM
+    brace_r = TYRE_R + BRACE_TO_TYRE_SCAN
     r0 = INNER_R + SHELL_T + LAP_CLEARANCE * 0.5
-    thick = brace_r - r0 + 2.0
+    thick = brace_r - r0 + 4.0
     half_w = SHIELD_HALF_W
     with BuildPart() as cut:
         with BuildSketch(Plane.XZ):
@@ -222,12 +200,32 @@ def _upper_lap_clearance_cut() -> Part:
     return cut.part.rotate(Axis.X, -a)
 
 
+def _lower_lap_clearance_cut() -> Part:
+    """Subtract from aft so fwd lower lap nests at INNER_R without clash.
+
+    Only removes the nest band at ~INNER_R — does not cut up into the bridge/sock.
+    """
+    back = _deg(8.0)
+    fwd = _deg(LAP_ALONG + 10.0)
+    span = back + fwd
+    with BuildPart() as cut:
+        with BuildSketch(Plane.XZ):
+            with Locations((0, INNER_R - 0.2)):
+                Rectangle(
+                    2 * (SHIELD_HALF_W - 4.0),
+                    SHELL_T + LAP_CLEARANCE + 0.4,  # stop below bridge pad
+                    align=(Align.CENTER, Align.MIN),
+                )
+        revolve(axis=Axis.X, revolution_arc=span)
+    return cut.part.rotate(Axis.X, -fwd)
+
+
 def _tie_slots(target: Part) -> Part:
-    brace_r = BRACE_R_BOTTOM
+    brace_r = TYRE_R + BRACE_TO_TYRE_SCAN
     with BuildPart() as cut:
         insert(target)
         for x in TIE_XS:
-            with Locations((x, 0, brace_r - 1)):
+            with Locations((x, 0, brace_r + BRACE_TUBE_R)):
                 Box(
                     TIE_SLOT_L,
                     TIE_SLOT_W,
@@ -238,45 +236,42 @@ def _tie_slots(target: Part) -> Part:
     return cut.part
 
 
-def _bridge_shim(aft: bool) -> Part:
-    """Short outer bridge from uniform shell into the sock / lap zone."""
-    span = _deg(10.0)
-    if aft:
-        hi = -_deg(LAP_ALONG)
-        with BuildPart() as j:
-            with BuildSketch(Plane.XZ):
-                with Locations((0, INNER_R + SHELL_T + LAP_CLEARANCE)):
-                    Rectangle(
-                        2 * (SHIELD_HALF_W - 4.0),
-                        SHELL_T + CROWN_BULGE + 1.0,
-                        align=(Align.CENTER, Align.MIN),
-                    )
-            revolve(axis=Axis.X, revolution_arc=span)
-        return j.part.rotate(Axis.X, -(hi))
-    else:
-        lo = _deg(LAP_ALONG)
-        with BuildPart() as j:
-            with BuildSketch(Plane.XZ):
-                with Locations((0, INNER_R)):
-                    Rectangle(
-                        2 * (SHIELD_HALF_W - 6.0),
-                        SHELL_T + 1.0,
-                        align=(Align.CENTER, Align.MIN),
-                    )
-            revolve(axis=Axis.X, revolution_arc=span)
-        return j.part.rotate(Axis.X, -(lo + span))
+def _sock_bridge() -> Part:
+    """Revolved pad under brace — digs into C outer and reaches sock floor.
+
+    Biased to the aft side of the brace so it doesn't collide with the fwd C.
+    """
+    r0 = INNER_R + SHELL_T * 0.4
+    sock_floor = TYRE_R + BRACE_TO_TYRE_SCAN - SOCK_GAP
+    r1 = sock_floor + BRACE_TUBE_R + SOCK_GAP + SOCK_WALL * 0.5
+    thick = r1 - r0
+    # θ from −aft_span to +nose (nose just past brace for sock cheeks)
+    aft_span = _deg(30.0)
+    nose = _deg(4.0)
+    span = aft_span + nose
+    half_w = SHIELD_HALF_W - 2.0
+    with BuildPart() as j:
+        with BuildSketch(Plane.XZ):
+            with Locations((0, r0)):
+                Rectangle(2 * half_w, thick, align=(Align.CENTER, Align.MIN))
+        revolve(axis=Axis.X, revolution_arc=span)
+    # After revolve [0, span], rotate so band sits at [−aft_span, +nose]
+    return j.part.rotate(Axis.X, -nose)
 
 
 def build_aft() -> Part:
-    # Uniform shell stops short of lap; sock + upper lap own the brace zone
+    # Continuous C stops short of lower-lap zone; bridge+sock+upper lap at brace
     a0 = -_deg(AFT_ARC)
-    a1 = -_deg(LAP_ALONG + 6.0)
+    a1 = -_deg(10.0)  # overlap bridge pad for a single solid
     shield = _uniform_shield(a0, a1)
+    cavity, top_cut = _brace_cavity_cutters()
     with BuildPart() as aft:
         insert(shield)
-        insert(_bridge_shim(aft=True))
+        insert(_sock_bridge())
         insert(_lap_band(upper=True))
-        insert(_brace_sock())
+        insert(cavity, mode=Mode.SUBTRACT)
+        insert(top_cut, mode=Mode.SUBTRACT)
+        insert(_lower_lap_clearance_cut(), mode=Mode.SUBTRACT)
     return _tie_slots(aft.part)
 
 
@@ -304,7 +299,6 @@ def assemble(parts: dict[str, Part] | None = None) -> Part:
 
 
 def flange_direction_check(stl_path: Path) -> dict:
-    import numpy as np
     import trimesh
 
     m = trimesh.load(stl_path, force="mesh")
@@ -322,26 +316,36 @@ def flange_direction_check(stl_path: Path) -> dict:
     }
 
 
-def sock_fit_check(stl_path: Path) -> dict:
-    """Confirm sock cavity sits under brace underside with wrap-up cheeks."""
-    import numpy as np
+def c_profile_check(stl_path: Path, theta_deg: float = -20.0) -> dict:
+    """Reject M-shape: outer r vs x must be unimodal (single peak at center)."""
     import trimesh
 
     m = trimesh.load(stl_path, force="mesh")
     v = np.asarray(m.vertices)
-    # near brace: |Y| small, Z near brace
-    near = (np.abs(v[:, 1]) < SOCK_ALONG / 2) & (np.abs(v[:, 0]) < BRACE_WIDTH / 2 + 8)
-    z = v[near, 2] if near.any() else v[:, 2]
+    ang = np.degrees(np.arctan2(v[:, 1], v[:, 2]))
+    pts = v[np.abs(ang - theta_deg) < 2.0]
+    r = np.sqrt(pts[:, 1] ** 2 + pts[:, 2] ** 2)
+    x = pts[:, 0]
+    bins = np.linspace(-SHIELD_HALF_W, SHIELD_HALF_W, 17)
+    outer = []
+    for i in range(len(bins) - 1):
+        sel = (x >= bins[i]) & (x < bins[i + 1])
+        if sel.sum() < 3:
+            continue
+        outer.append((0.5 * (bins[i] + bins[i + 1]), float(r[sel].max())))
+    # Unimodal: from left tip, rises to center region, then falls — no second valley
+    rs = [p[1] for p in outer]
+    # Count local maxima in outer envelope
+    peaks = 0
+    for i in range(1, len(rs) - 1):
+        if rs[i] >= rs[i - 1] and rs[i] >= rs[i + 1] and rs[i] > rs[0] + 1:
+            peaks += 1
     return {
-        "z_max_near_brace": round(float(z.max()), 2),
-        "z_min_near_brace": round(float(z.min()), 2),
-        "BRACE_R_BOTTOM": BRACE_R_BOTTOM,
-        "wraps_above_underside": bool(float(z.max()) > BRACE_R_BOTTOM + BRACE_H * 0.4),
-        "floor_below_underside": bool(float(z.min()) < BRACE_R_BOTTOM - SOCK_WALL * 0.5),
-        "pass": bool(
-            float(z.max()) > BRACE_R_BOTTOM + BRACE_H * 0.4
-            and float(z.min()) < BRACE_R_BOTTOM - SOCK_WALL * 0.5
-        ),
+        "theta": theta_deg,
+        "outer_xr": [(round(a, 1), round(b, 1)) for a, b in outer],
+        "n_peaks": peaks,
+        "continuous_c": peaks <= 1,
+        "pass": peaks <= 1,
     }
 
 
@@ -349,17 +353,17 @@ def export(parts: dict[str, Part] | None = None, tag: str = VERSION) -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
     parts = parts or build()
     tag_safe = tag.replace(".", "_")
+    cz, R, phi = _c_arc_params()
     report = {
         "version": tag,
-        "style": "uniform_curve_plus_brace_sock",
+        "style": "circular_c_plus_curved_brace_sock",
         "params": {
             "INNER_R": INNER_R,
-            "TYRE_CLEARANCE": TYRE_CLEARANCE,
             "SHIELD_HALF_W": SHIELD_HALF_W,
             "FLANGE_DROP": FLANGE_DROP,
-            "BRACE_WIDTH": BRACE_WIDTH,
-            "BRACE_T": BRACE_T,
-            "BRACE_H": BRACE_H,
+            "C_arc_R": round(R, 2),
+            "C_arc_cz": round(cz, 2),
+            "BRACE_TUBE_R": BRACE_TUBE_R,
             "SOCK_GAP": SOCK_GAP,
             "FWD_ARC": FWD_ARC,
             "AFT_ARC": AFT_ARC,
@@ -376,9 +380,7 @@ def export(parts: dict[str, Part] | None = None, tag: str = VERSION) -> dict:
             "step": f"out/guard_{name}_{tag_safe}.step",
             "volume_mm3": round(float(part.volume), 1),
             "volume_cm3": round(float(part.volume) / 1000.0, 2),
-            "bbox_mm": {
-                "size": [round(bb.size.X, 2), round(bb.size.Y, 2), round(bb.size.Z, 2)],
-            },
+            "bbox_mm": {"size": [round(bb.size.X, 2), round(bb.size.Y, 2), round(bb.size.Z, 2)]},
             "solids": len(part.solids()),
         }
     asm = assemble(parts)
@@ -390,7 +392,41 @@ def export(parts: dict[str, Part] | None = None, tag: str = VERSION) -> dict:
 
 
 if __name__ == "__main__":
-    print(f"building rear guard {VERSION} (uniform curve + brace sock) …")
+    # Refresh brace underside profile into JSON for sock
+    try:
+        env = json.loads((ROOT / "ref/sections/molded_envelope.json").read_text())
+        ax = np.array(env["axle_in_scan_mm"])
+        import trimesh
+
+        s = np.asarray(trimesh.load(ROOT / "ref/scan_sym.stl", force="mesh").vertices)
+        p = np.column_stack([s[:, 0] - ax[0], s[:, 2] - ax[2], s[:, 1] - ax[1]])
+        prof = []
+        for x0 in np.linspace(-BRACE_X_SPAN, BRACE_X_SPAN, 19):
+            sel = (
+                (np.abs(p[:, 0] - x0) < 2)
+                & (np.abs(p[:, 1]) < 10)
+                & (p[:, 2] > 328)
+                & (p[:, 2] < 355)
+            )
+            if sel.sum() < 5:
+                continue
+            prof.append([float(x0), float(np.percentile(p[sel, 2], 5))])
+        BRACE_SOCK_JSON.write_text(
+            json.dumps(
+                {
+                    "frame": "part_axle",
+                    "profile_x_zmin": prof,
+                    "BRACE_TUBE_R": BRACE_TUBE_R,
+                    "note": "underside z along X for curved sock loft",
+                },
+                indent=2,
+            )
+        )
+        print("wrote", BRACE_SOCK_JSON)
+    except Exception as e:
+        print("brace profile refresh skipped:", e)
+
+    print(f"building rear guard {VERSION} (circular C + curved sock) …")
     parts = build()
     for k, p in parts.items():
         bb = p.bounding_box()
@@ -401,6 +437,6 @@ if __name__ == "__main__":
     rep = export(parts)
     print(json.dumps(rep["pieces"], indent=2))
     for name in ("aft", "fwd"):
-        print(name, "flange", flange_direction_check(OUT / f"guard_{name}_v0_4.stl"))
-    print("sock", sock_fit_check(OUT / "guard_aft_v0_4.stl"))
+        print(name, "flange", flange_direction_check(OUT / f"guard_{name}_v0_5.stl"))
+    print("C-check", c_profile_check(OUT / "guard_assembled_v0_5.stl", -20))
     print("done", VERSION)

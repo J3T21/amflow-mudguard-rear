@@ -1,5 +1,15 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v0.5 (circular C + curved brace sock)
+
+Shell is a **continuous circular-arc C** around the tyre (not M-shaped).
+Brace mount is a **curved sock** lofted along the scanned brace underside.
+
+```bash
+.venv/bin/python model/rear_guard.py   # → out/guard_{aft,fwd}_v0_5.stl
+```
+
+
 ## Current revision — v0.4 (uniform curve + brace sock)
 
 Sicomtb layout: **uniform** curved shell along the tyre, plus a molded **brace sock**

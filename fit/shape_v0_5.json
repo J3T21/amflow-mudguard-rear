@@ -1,0 +1,24 @@
+{
+  "continuous_c": true,
+  "c_profiles": {
+    "-20": {
+      "n_peaks": 1,
+      "pass": true
+    },
+    "20": {
+      "n_peaks": 1,
+      "pass": true
+    }
+  },
+  "params": {
+    "INNER_R": 320.0,
+    "SHIELD_HALF_W": 40.0,
+    "FLANGE_DROP": 14.0,
+    "C_arc_R": 64.14,
+    "C_arc_cz": 255.86,
+    "BRACE_TUBE_R": 6.0,
+    "SOCK_GAP": 0.7,
+    "FWD_ARC": 180.0,
+    "AFT_ARC": 200.0
+  }
+}
