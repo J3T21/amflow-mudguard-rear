@@ -1,0 +1,162 @@
+{
+  "gate": "G4",
+  "version": "v0.4",
+  "status": "PASS",
+  "failing": [],
+  "validate": {
+    "aft": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 126351.4,
+      "bbox_mm": [
+        88.0,
+        219.4,
+        108.52
+      ]
+    },
+    "fwd": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 64513.0,
+      "bbox_mm": [
+        80.0,
+        201.52,
+        63.07
+      ]
+    }
+  },
+  "printability": {
+    "aft": {
+      "bbox_sorted_mm": [
+        88.0,
+        108.52,
+        219.4
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    },
+    "fwd": {
+      "bbox_sorted_mm": [
+        63.07,
+        80.0,
+        201.52
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    }
+  },
+  "watertight": {
+    "aft": {
+      "is_watertight": true,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 5354
+    },
+    "fwd": {
+      "is_watertight": true,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 4328
+    }
+  },
+  "strength": {
+    "sigma_allow_MPa": 35.0,
+    "note": "Sicomtb-style: sock+ties carry mount loads; tip is local shell flex only",
+    "cases": [
+      {
+        "name": "zip_tie_slot_bearing",
+        "SF": 30.24,
+        "pass": true
+      },
+      {
+        "name": "sock_cheek_3ties",
+        "SF": 90.72,
+        "pass": true
+      },
+      {
+        "name": "local_tip_flex_10N",
+        "SF": 6.53,
+        "pass": true
+      }
+    ],
+    "passes_gate": true
+  },
+  "flange_direction": {
+    "aft": {
+      "r_min": 308.0,
+      "r_max": 358.41,
+      "r_side_min": 308.0,
+      "INNER_R": 320.0,
+      "walls_toward_axle": true,
+      "pass": true
+    },
+    "fwd": {
+      "r_min": 308.0,
+      "r_max": 325.04,
+      "r_side_min": 308.0,
+      "INNER_R": 320.0,
+      "walls_toward_axle": true,
+      "pass": true
+    }
+  },
+  "brace_sock": {
+    "z_max_near_brace": 358.3,
+    "z_min_near_brace": 322.24,
+    "BRACE_R_BOTTOM": 334.9,
+    "wraps_above_underside": true,
+    "floor_below_underside": true,
+    "pass": true
+  },
+  "clearance_fit": {
+    "lap_fitcheck": {
+      "design_tris": 5354.0,
+      "ref_tris": 4328.0,
+      "design_watertight": "True",
+      "ref_watertight": "True",
+      "interference_mm3": 0.0,
+      "min_gap_mm": 0.15,
+      "p1_gap_mm": 0.281,
+      "p50_gap_mm": 32.968,
+      "penetrating_samples_pct": 0.0
+    }
+  },
+  "shape": {
+    "uniform_curve": true,
+    "wrap_depth_mm": {
+      "-30": 16.41,
+      "-20": 16.41,
+      "-10": 16.41,
+      "10": 12.0,
+      "20": 12.0,
+      "30": 12.0
+    },
+    "brace_sock_molded": true,
+    "flange_toward_axle": true,
+    "solids_ok": true,
+    "bed_ok": true,
+    "params": {
+      "INNER_R": 320.0,
+      "TYRE_CLEARANCE": 18.0,
+      "SHIELD_HALF_W": 40.0,
+      "FLANGE_DROP": 12.0,
+      "BRACE_WIDTH": 70.0,
+      "BRACE_T": 12.0,
+      "BRACE_H": 18.0,
+      "SOCK_GAP": 0.6,
+      "FWD_ARC": 180.0,
+      "AFT_ARC": 200.0
+    }
+  },
+  "gates": {
+    "validate": true,
+    "design_audit": true,
+    "printability": true,
+    "deviation_fit": true,
+    "strength_SF": true,
+    "watertight": true,
+    "flange_direction": true,
+    "brace_sock": true
+  }
+}

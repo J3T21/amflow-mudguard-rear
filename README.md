@@ -1,5 +1,19 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v0.4 (uniform curve + brace sock)
+
+Sicomtb layout: **uniform** curved shell along the tyre, plus a molded **brace sock**
+under the seatstay brace. Three zip ties over the brace pull the sock tight — that
+is the whole mount (no stay zip-ties).
+
+```bash
+.venv/bin/python model/rear_guard.py   # → out/guard_{aft,fwd}_v0_4.stl
+```
+
+Refs: `inputs/photos/sicomtb_{product,on_bike}.png`. Gates in `fit/g4_v0_4.json`,
+`fit/v0_4/practicality.md`, `print/print_review_v0_4.md`.
+
+
 ## Current revision — v0.3 (organic loft)
 
 Sicomtb-style molded shell: lofted C-section wraps the tyre (26 mm flange drop),
