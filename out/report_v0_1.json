@@ -5,7 +5,7 @@
     "INNER_R": 324.0,
     "TYRE_CLEARANCE": 22.0,
     "FWD_ARC": 180.0,
-    "AFT_ARC": 240.0,
+    "AFT_ARC": 200.0,
     "TYRE_WIDTH": 68.0,
     "BRACE_T": 10.0,
     "BRACE_H": 23.0,
@@ -16,18 +16,18 @@
     "aft": {
       "stl": "out/guard_aft_v0_1.stl",
       "step": "out/guard_aft_v0_1.step",
-      "volume_mm3": 135005.3,
-      "volume_cm3": 135.01,
+      "volume_mm3": 107929.7,
+      "volume_cm3": 107.93,
       "bbox_mm": {
         "size": [
           90.0,
-          268.07,
-          115.65
+          234.03,
+          90.86
         ],
         "min": [
           -45.0,
-          -239.23,
-          236.15
+          -205.19,
+          260.95
         ],
         "max": [
           45.0,
@@ -40,26 +40,42 @@
     "fwd": {
       "stl": "out/guard_fwd_v0_1.stl",
       "step": "out/guard_fwd_v0_1.step",
-      "volume_mm3": 87353.3,
-      "volume_cm3": 87.35,
+      "volume_mm3": 74829.5,
+      "volume_cm3": 74.83,
       "bbox_mm": {
         "size": [
           90.0,
-          217.57,
-          82.63
+          215.15,
+          81.3
         ],
         "min": [
           -45.0,
-          -30.6,
+          -28.18,
           271.87
         ],
         "max": [
           45.0,
           186.97,
-          354.5
+          353.18
         ]
       },
       "solids": 1
     }
+  },
+  "g4": {
+    "status": "PASS",
+    "gates": {
+      "validate": true,
+      "design_audit": true,
+      "printability": true,
+      "deviation_fit": true,
+      "strength_SF": true,
+      "watertight": true
+    },
+    "failing": [],
+    "strength_min_SF": 5.04,
+    "report": "fit/g4_v0_1.json",
+    "lap_interference_mm3": 0.0,
+    "lap_p1_gap_mm": 0.25
   }
 }

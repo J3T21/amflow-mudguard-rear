@@ -39,7 +39,7 @@ WAIST_HALF_W = 36.0            # EST   narrower under brace
 WAIST_BLEND_ARC = 40.0         # EST   arc mm to blend waist → full width
 # --- coverage (arc at INNER_R) ------------------------------------------------------------------
 FWD_ARC = 180.0                # CALIPER/BRIEF  toward lower linkage
-AFT_ARC = 240.0                # CALIPER/BRIEF  aft over tyre
+AFT_ARC = 200.0                # BRIEF 240 trimmed — P1S bed (chord≈244≤245 @ OUTER); G4/G5
 # --- brace saddle -------------------------------------------------------------------------------
 BRACE_T = 10.0                 # PHOTO-EST  fore-aft at tie path (James about)
 BRACE_H = 23.0                 # PHOTO-EST  tall (James about)
@@ -58,7 +58,7 @@ TIE_SLOT_W = 2.4               # EST   along arc (1.3 mm tie)
 TIE_SLOT_RADIAL = 14.0         # EST   cut through saddle + lap
 # --- stay wings ---------------------------------------------------------------------------------
 STAY_WING_ALONG = 30.0         # EST
-STAY_WING_DROP = 16.0          # EST
+STAY_WING_DROP = 6.0           # EST  kept above fwd lap (bottom ≥ INNER_R+SHELL_T+1)
 STAY_WING_T = 2.5              # EST
 STAY_HALF_GAP = 34.0           # SCAN/EST
 # ====================================================================
@@ -180,24 +180,47 @@ def _tie_slots(target: Part) -> Part:
 
 
 def _stay_wings() -> Part:
+    """Wings hug seatstays; kept radially outside the fwd lap skin."""
     brace_r = TYRE_R + BRACE_TO_TYRE_SCAN
+    z_bottom = INNER_R + SHELL_T + LAP_CLEARANCE + 1.0
+    z_top = max(brace_r, z_bottom + STAY_WING_DROP)
     with BuildPart() as wings:
         for sign in (-1.0, 1.0):
-            with Locations((sign * (STAY_HALF_GAP + STAY_WING_T / 2), 0, brace_r - STAY_WING_DROP / 2)):
+            with Locations((sign * (STAY_HALF_GAP + STAY_WING_T / 2), 0, (z_bottom + z_top) / 2)):
                 Box(
                     STAY_WING_T,
                     STAY_WING_ALONG,
-                    STAY_WING_DROP,
+                    z_top - z_bottom,
                     align=(Align.CENTER, Align.CENTER, Align.CENTER),
                 )
     return wings.part
 
 
+def _aft_lap_shim() -> Part:
+    """Radial step just aft of the lap so the UPPER lap fuses to the shield roof.
+
+    Lives only in θ < −LAP (no fwd material), bridging INNER_R+SHELL_T up into the lap band.
+    """
+    span = _deg(12.0)
+    hi = -_deg(LAP_ALONG)
+    with BuildPart() as j:
+        with BuildSketch(Plane.XZ):
+            with Locations((0, INNER_R + SHELL_T)):
+                Rectangle(
+                    2 * WAIST_HALF_W,
+                    LAP_CLEARANCE + SHELL_T + 1.0,
+                    align=(Align.CENTER, Align.MIN),
+                )
+        revolve(axis=Axis.X, revolution_arc=span)
+    return j.part.rotate(Axis.X, -hi)
+
+
 def build_aft() -> Part:
+    # Full U only aft of the lap zone. Through ±LAP the aft piece is the *upper*
+    # band only (_lap_band) so it clears the fwd lower skin by LAP_CLEARANCE.
     a0 = -_deg(AFT_ARC)
-    a1 = _deg(LAP_ALONG)
+    a1 = -_deg(LAP_ALONG)
     shield = _shield_solid(a0, a1, SHIELD_HALF_W)
-    # waist cut near brace (optional — keep if it doesn't fragment)
     try:
         waist = _waist_cutter()
         with BuildPart() as waisted:
@@ -207,23 +230,41 @@ def build_aft() -> Part:
     except Exception:
         pass
     lap = _lap_band(upper=True)
+    shim = _aft_lap_shim()
     sad = _saddle()
     wings = _stay_wings()
     with BuildPart() as aft:
         insert(shield)
+        insert(shim)
         insert(lap)
         insert(sad)
         insert(wings)
     return _tie_slots(aft.part)
 
 
+def _fwd_lap_shim() -> Part:
+    """Join fwd shield to lower lap just forward of +LAP (no aft material there)."""
+    span = _deg(12.0)
+    lo = _deg(LAP_ALONG)
+    hi = lo + span
+    with BuildPart() as j:
+        with BuildSketch(Plane.XZ):
+            with Locations((0, INNER_R)):
+                Rectangle(2 * WAIST_HALF_W, SHELL_T + 1.0, align=(Align.CENTER, Align.MIN))
+        revolve(axis=Axis.X, revolution_arc=span)
+    return j.part.rotate(Axis.X, -hi)
+
+
 def build_fwd() -> Part:
-    a0 = -_deg(LAP_ALONG)
+    # Full U only forward of the lap zone; lower lap band covers ±LAP at INNER_R.
+    a0 = _deg(LAP_ALONG)
     a1 = _deg(FWD_ARC)
     shield = _shield_solid(a0, a1, SHIELD_HALF_W)
     lap = _lap_band(upper=False)
+    shim = _fwd_lap_shim()
     with BuildPart() as fwd:
         insert(shield)
+        insert(shim)
         insert(lap)
     return _tie_slots(fwd.part)
 

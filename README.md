@@ -31,13 +31,14 @@ For this part repo the project folder is the **repo root** (not `projects/<name>
 
 - **G0** brief + calipers — done.
 - **G2** scale check — **PASS** (knob-to-knob ≈68 mm).
-- **G3** model v0.1 — `model/rear_guard.py` (aft + fwd pieces). Rebuild: `.venv/bin/python model/rear_guard.py`.
+- **G3** model v0.1 — `model/rear_guard.py` (aft + fwd). Rebuild: `.venv/bin/python model/rear_guard.py`.
+- **G4** — **PASS** (`fit/g4_v0_1.json`). AFT_ARC 240→200 mm; lap interference 0.
+- **G5** — **PASS** (`joints/joint_spec.md`, `fit/v0_1/practicality.md`). Coupon plate ready.
 
 ## Next
 
-1. **G4** deviation / clearance / watertight checks on `out/guard_*_v0_1.*`.
+1. **G6** headless slice (72D TPU) when ready to print coupons / pieces.
 2. Caliper brace height/thickness (still EST ~23×10) when convenient.
-3. **G5** bed orientation — aft part-frame AABB is ~268 mm (over P1S 256); nest the arc on the bed.
 
 ```bash
 # CAD env: checkout J3T21/scan-to-print and run tools/setup_env.sh, or use this repo's .venv

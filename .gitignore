@@ -20,6 +20,7 @@ joints/work/*.stl
 !inputs/scan/scan_mm.stl
 !ref/scan_clean.stl
 !out/guard_*.stl
+!joints/out/coupon_*.stl
 *.obj
 !inputs/scan/kiri_raw/3DModel.obj
 *.mtl
@@ -27,5 +28,9 @@ joints/work/*.stl
 *.3mf
 *.step
 !out/guard_*.step
+!joints/out/coupon_*.step
 *.stp
 *.ply
+
+# local symlink to J3T21/scan-to-print/tools
+tools

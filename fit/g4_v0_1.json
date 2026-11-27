@@ -1,0 +1,251 @@
+{
+  "gate": "G4",
+  "version": "v0.1",
+  "status": "PASS",
+  "gates": {
+    "validate": true,
+    "design_audit": true,
+    "printability": true,
+    "deviation_fit": true,
+    "strength_SF": true,
+    "watertight": true
+  },
+  "validate": {
+    "aft": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 108102.1,
+      "bbox_mm": [
+        90.0,
+        234.03,
+        90.86
+      ]
+    },
+    "fwd": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 74850.2,
+      "bbox_mm": [
+        90.0,
+        215.15,
+        81.3
+      ]
+    }
+  },
+  "design_audit": {
+    "brittle": [],
+    "est_params": [
+      {
+        "name": "SHELL_T",
+        "value": 2.5,
+        "source": "EST"
+      },
+      {
+        "name": "SIDEWALL_H",
+        "value": 28.0,
+        "source": "EST"
+      },
+      {
+        "name": "TYRE_CLEARANCE",
+        "value": 22.0,
+        "source": "EST"
+      },
+      {
+        "name": "BRACE_T",
+        "value": 10.0,
+        "source": "PHOTO-EST"
+      },
+      {
+        "name": "BRACE_H",
+        "value": 23.0,
+        "source": "PHOTO-EST"
+      },
+      {
+        "name": "SADDLE_GAP",
+        "value": 0.8,
+        "source": "EST"
+      },
+      {
+        "name": "LAP_ALONG",
+        "value": 28.0,
+        "source": "EST"
+      },
+      {
+        "name": "TIE_SLOT_L",
+        "value": 6.0,
+        "source": "EST"
+      },
+      {
+        "name": "TIE_SLOT_W",
+        "value": 2.4,
+        "source": "EST"
+      }
+    ],
+    "trimmed": {
+      "AFT_ARC": {
+        "was": 240.0,
+        "now": 200.0,
+        "reason": "P1S bed chord \u2264245 mm"
+      }
+    },
+    "note": "All functional sizes UPPER_CASE with source comments in model/rear_guard.py"
+  },
+  "printability": {
+    "aft": {
+      "bbox_sorted_mm": [
+        90.0,
+        90.86,
+        234.03
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    },
+    "fwd": {
+      "bbox_sorted_mm": [
+        81.3,
+        90.0,
+        215.15
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    }
+  },
+  "clearance_fit": {
+    "frames": {
+      "model": "axle origin; +Z brace; +Y fwd/linkage",
+      "scan": "KIRI mm; Y up; Z fore-aft; origin not axle \u2014 c2m deferred until G5 frame align"
+    },
+    "tyre_radial_clearance_mm": {
+      "INNER_R": 324.0,
+      "TYRE_R": 302.0,
+      "designed": 22.0,
+      "scan_brace_to_tyre": 32.9,
+      "budget_remaining_at_brace_mm": 8.4,
+      "note": "inner skin at TYRE_R+22; brace underside at TYRE_R+32.9 \u2192 ~8 mm stack for shell under brace before saddle"
+    },
+    "saddle": {
+      "BRACE_T": 10.0,
+      "BRACE_H": 23.0,
+      "SADDLE_GAP": 0.8,
+      "interference_by_design": false
+    },
+    "lap": {
+      "LAP_CLEARANCE": 0.25,
+      "BOOL_MIN_SEP": 0.5
+    },
+    "c2m": "SKIP \u2014 model vs scan_clean not in same frame (axle vs KIRI). Align at G5/G8.",
+    "lap_fitcheck": {
+      "interference_mm3": 0.0,
+      "min_gap_mm": 0.0,
+      "p1_gap_mm": 0.25,
+      "note": "aft vs fwd; p1 matches LAP_CLEARANCE 0.25; coincident faces at lap ends OK"
+    }
+  },
+  "strength": {
+    "material": "72D TPU",
+    "sigma_allow_MPa": 35.0,
+    "sigma_allow_source": "EST per g4-checks skill (~35 MPa)",
+    "cases": [
+      {
+        "name": "zip_tie_slot_bearing",
+        "F_N": 100.0,
+        "area_mm2": 14.399999999999999,
+        "sigma_MPa": 6.94,
+        "SF": 5.04,
+        "pass": true
+      },
+      {
+        "name": "aft_cantilever_20N",
+        "F_N": 20.0,
+        "arm_mm": 200.0,
+        "M_Nmm": 4000.0,
+        "I_mm4": 57301.4,
+        "sigma_MPa": 1.065,
+        "SF": 32.9,
+        "pass": true
+      },
+      {
+        "name": "saddle_wall_3ties",
+        "F_N": 300.0,
+        "area_mm2": 174.0,
+        "sigma_MPa": 1.72,
+        "SF": 20.3,
+        "pass": true
+      }
+    ],
+    "passes_gate": true
+  },
+  "watertight": {
+    "aft": {
+      "path": "out/guard_aft_v0_1.stl",
+      "is_watertight": true,
+      "euler_number": -4,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 664,
+      "boundary_edges": 0
+    },
+    "fwd": {
+      "path": "out/guard_fwd_v0_1.stl",
+      "is_watertight": true,
+      "euler_number": -4,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 524,
+      "boundary_edges": 0
+    }
+  },
+  "exports": {
+    "aft": {
+      "stl": "out/guard_aft_v0_1.stl",
+      "step": "out/guard_aft_v0_1.step",
+      "volume_mm3": 118177.2,
+      "volume_cm3": 118.18,
+      "bbox_mm": {
+        "size": [
+          90.0,
+          234.03,
+          90.86
+        ],
+        "min": [
+          -45.0,
+          -205.19,
+          260.95
+        ],
+        "max": [
+          45.0,
+          28.84,
+          351.8
+        ]
+      },
+      "solids": 1
+    },
+    "fwd": {
+      "stl": "out/guard_fwd_v0_1.stl",
+      "step": "out/guard_fwd_v0_1.step",
+      "volume_mm3": 87353.3,
+      "volume_cm3": 87.35,
+      "bbox_mm": {
+        "size": [
+          90.0,
+          217.57,
+          82.63
+        ],
+        "min": [
+          -45.0,
+          -30.6,
+          271.87
+        ],
+        "max": [
+          45.0,
+          186.97,
+          354.5
+        ]
+      },
+      "solids": 1
+    }
+  },
+  "failing": []
+}
