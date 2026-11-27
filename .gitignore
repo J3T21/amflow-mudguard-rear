@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+# bulky check artefacts (rebuildable)
+ref/_diag_*
+ref/*.npz
+fit/*/c2m_*/
+fit/*/*_lapzone.stl
+print/*/plate_*.gcode
+out/mcp/*.stl
+out/mcp/*.step
+out/mcp/*.3mf
+joints/work/plate/
+joints/work/*.stl
+*.log

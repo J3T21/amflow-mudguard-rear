@@ -1,0 +1,38 @@
+# Caliper sheet — millimetres
+# Fill value_mm after measuring. Tag estimates elsewhere as EST in brief/reference — not here.
+# Every mating size the model needs should appear as a key below.
+
+longest_edge:
+  value_mm: null
+  tol_mm: 0.2
+  how: "longest straight edge; also used for KIRI Measure & Rescale"
+  date: null
+  source: "James"
+
+scale_check_edge:
+  value_mm: null
+  tol_mm: 0.2
+  how: "second distance at right angles to longest_edge (scale check)"
+  date: null
+  source: "James"
+
+tyre_width:
+  value_mm: null
+  tol_mm: 0.5
+  how: "across the tread at the crown, where the guard sits"
+  date: null
+  source: "James"
+
+brace_to_tyre:
+  value_mm: null
+  tol_mm: 0.5
+  how: "brace underside to tyre crown, along the gap the guard clears"
+  date: null
+  source: "James"
+
+brace_thickness:
+  value_mm: null
+  tol_mm: 0.5
+  how: "fore-aft thickness at the mount or tie path"
+  date: null
+  source: "James"
