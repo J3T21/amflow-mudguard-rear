@@ -62,3 +62,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 - 2026-11-27 scaffold: Onshape 0.
 - 2026-11-27 G0 interview + brief: Onshape 0, cloud agents 1.
 - 2026-11-27 G2 scale check: **PASS**. James: scan correct; outside knob-to-knob ≈68 mm. No rescale. Brace underside + sections in `ref/`. Onshape 0.
+- 2026-11-27 G3 model v0.1: revolve U-shield, brace saddle, lap + 3 ties, stay wings. `model/rear_guard.py` → `out/guard_{aft,fwd}_v0_1.{stl,step}`. Onshape 0.

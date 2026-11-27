@@ -27,14 +27,19 @@ In Agent chat, type `/` and pick **scan-to-print**, then give product, material,
 
 For this part repo the project folder is the **repo root** (not `projects/<name>/`).
 
+## Status
+
+- **G0** brief + calipers — done.
+- **G2** scale check — **PASS** (knob-to-knob ≈68 mm).
+- **G3** model v0.1 — `model/rear_guard.py` (aft + fwd pieces). Rebuild: `.venv/bin/python model/rear_guard.py`.
+
 ## Next
 
-1. Answer the open questions in `brief.md`.
-2. Fill `inputs/calipers.yaml` (values stay null until measured).
-3. Drop a KIRI photogrammetry export in `inputs/` if a scan is needed (OBJ is metres; convert ×1000 to mm).
-4. Invoke `/scan-to-print` (or run G2 onward once the brief and calipers exist).
+1. **G4** deviation / clearance / watertight checks on `out/guard_*_v0_1.*`.
+2. Caliper brace height/thickness (still EST ~23×10) when convenient.
+3. **G5** bed orientation — aft part-frame AABB is ~268 mm (over P1S 256); nest the arc on the bed.
 
 ```bash
-# CAD / slicer env still comes from a checkout of J3T21/scan-to-print
-bash tools/setup_env.sh
+# CAD env: checkout J3T21/scan-to-print and run tools/setup_env.sh, or use this repo's .venv
+.venv/bin/python model/rear_guard.py
 ```

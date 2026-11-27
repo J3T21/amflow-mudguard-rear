@@ -19,11 +19,13 @@ joints/work/*.stl
 !inputs/scan_raw.stl
 !inputs/scan/scan_mm.stl
 !ref/scan_clean.stl
+!out/guard_*.stl
 *.obj
 !inputs/scan/kiri_raw/3DModel.obj
 *.mtl
 !inputs/scan/kiri_raw/3DModel.mtl
 *.3mf
 *.step
+!out/guard_*.step
 *.stp
 *.ply
