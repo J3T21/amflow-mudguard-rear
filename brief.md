@@ -39,10 +39,9 @@ James: scan should already be dimensioned correctly; G2 still runs a right-angle
 
 ## Open questions / EST
 
-- `tyre_width` ~70, `brace_height` ~23, `brace_thickness` ~10 — **EST** until confirmed or scan-checked.
+- `brace_height` ~23, `brace_thickness` ~10 — **EST** until calipered.
 - Exact aft length: target **~240 mm** or max that fits one bed piece after curve/orientation.
-- Tyre clearance: **maximize** with SF ≥ 3; no fixed mm yet (`brace_to_tyre` open).
-- `scale_check_edge` still needed for G2 (or confirm tyre width 70 as the cross-check).
+- Tyre clearance: **maximize** with SF ≥ 3; SCAN brace→tyre ≈ **33 mm** is the starting budget.
 
 ## Frozen printed mates
 
