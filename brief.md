@@ -4,55 +4,62 @@ Date opened: 2026-11-27 (Europe/London).
 
 ## Goal
 
-A parametric rear mudguard for James's Amflow PR Carbon, in its own repo. Rebuild it with the scan-to-print pipeline (calipers, KIRI scan as reference only, build123d). Do not reprint the Onshape-era rear layout from `J3T21/mudguard-test` pull request 6.
+Parametric **rear mudguard** for James’s **Amflow PR Carbon**, Sicomtb-style: deep sidewalls, central ridge, curved **saddle under the seatstay brace**, molded to the brace and seatstays so **three zip ties around the brace alone** hold the whole guard. Rebuild in **build123d** from calipers + the dimensioned KIRI scan (reference only). Onshape retired.
+
+Style refs: `inputs/photos/sicomtb_product.png`, `inputs/photos/sicomtb_on_bike.png` (product + on-bike, down toward lower linkage).
 
 ## Interfaces
 
-- **Tyre.** The guard has to clear the rear tyre. Size and crown width are not confirmed in this repo.
-- **Rear brace.** Earlier scratch work sat the guard under a brace. Confirm whether that is still the mount, and where the ties or fasteners go.
-- **Stays.** Earlier scratch work had a stay slot. Confirm whether the stays are in the design.
+- **Brace saddle.** Guard nests under the brace. Contour from the scan; ties go **over** the brace. Mold to brace + seatstays so three ties give lateral and fore-aft stability (no stay zip-ties required).
+- **Three zip ties.** Same join idea as fox-awl-front: **split at the brace**, ties pass through **both** printed pieces.
+- **Seatstays.** Sidewalls / wings hug the stays for anti-twist (geometry from scan; not a second fastener set).
+- **Tyre.** Arc clears the rear tyre; maximize gap while keeping strength (72D TPU).
+- **Coverage.** ~**180 mm forward** of the brace (down toward lower linkage) + ~**240 mm aft** (as long as one P1S piece allows). Earlier “40 cm” is superseded by this split (~420 mm total arc target).
 
 ## Material / printer
 
-- Material: **72D TPU** (default). PETG only if James says so.
-- Printer: Bambu P1S, ~250 mm usable (256³). Plan ≤245 mm with margin.
+- Material: **72D TPU**
+- Printer: Bambu P1S, **256³** usable; plan ≤245 mm with margin
 
-## Caliper list (James must measure)
+## Caliper list
 
-| Name | How | Notes |
-|------|-----|-------|
-| `longest_edge` | Longest straight edge for KIRI Measure & Rescale | mm |
-| `scale_check_edge` | Second distance at right angles to longest | mm |
-| `tyre_width` | Across the tread at the crown, where the guard sits | mm |
-| `brace_to_tyre` | Brace underside to tyre crown, along the gap the guard clears | mm, if the brace mount is still used |
-| `brace_thickness` | Fore-aft at the mount or tie path | mm, if the brace mount is still used |
+| Name | Value | Notes |
+|------|------:|-------|
+| `longest_edge` / linkage span | **78 mm** | James — used for KIRI Measure & Rescale (distance between two linkage areas) |
+| `scale_check_edge` | *open* | Second distance at right angles for G2; candidate: tyre width |
+| `tyre_width` | ~70 mm | **EST** — “about” |
+| `brace_height` | ~23 mm | **EST** — tall (brace underside → top), “about” |
+| `brace_thickness` | ~10 mm | **EST** — fore-aft at tie path, “about” |
+| `brace_to_tyre` | *open* | Maximize clearance subject to strength; measure or take from scan after scale check |
 
 ## Scan needed
 
-- [ ] Yes — KIRI **photogrammetry** (not LiDAR), Measure & Rescale with `longest_edge`, export lowercase OBJ/STL. OBJ is metres → convert ×1000.
-- [ ] No — calipers (+ photos) only; non-caliper values will be tagged EST.
+- [x] **Yes** — KIRI photogrammetry, already Measure & Rescale’d with 78 mm linkage span. Parked: `inputs/scan/kiri_dimensioned.zip` (`3DModel.obj` + mtl/jpg). OBJ is metres → convert ×1000 to mm for G2.
 
-Not chosen yet.
+James: scan should already be dimensioned correctly; G2 still runs a right-angle scale check (do not silently rescale).
 
-## Open questions
+## Open questions / EST
 
-- Tyre size and the coverage James wants (arc length, width, how far the tail goes).
-- Mount: brace, stays, or both. The mudguard-test rear layout is context only, not a spec.
-- Whether a KIRI scan already exists, and of what (wheel, brace, stays).
-- Split: one piece or two, and where the joint sits. The arc will not fit a 250 mm bed if it is long.
+- `tyre_width` ~70, `brace_height` ~23, `brace_thickness` ~10 — **EST** until confirmed or scan-checked.
+- Exact aft length: target **~240 mm** or max that fits one bed piece after curve/orientation.
+- Tyre clearance: **maximize** with SF ≥ 3; no fixed mm yet (`brace_to_tyre` open).
+- `scale_check_edge` still needed for G2 (or confirm tyre width 70 as the cross-check).
 
 ## Frozen printed mates
 
-None.
+**None.**
 
 ## Bed / split
 
-Unknown until coverage is set. Expect a split if the arc is longer than the bed, same as the front guard.
+- **Two pieces**, join **at the brace zip-ties** (AWL-style: ties through both).
+- Forward piece ~180 mm toward linkage; aft piece ~240 mm / bed-max over the tyre.
+- Confirm bed bbox at G5 (print on edge if needed, same as front).
 
 ## Project folder
 
-Repo root (`brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`, `fit/`).
+Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`, `fit/`.
 
 ## Cost ledger
 
-- 2026-11-27 G0 scaffold: Onshape 0, cloud agents 1.
+- 2026-11-27 scaffold: Onshape 0.
+- 2026-11-27 G0 interview + brief: Onshape 0, cloud agents 1.

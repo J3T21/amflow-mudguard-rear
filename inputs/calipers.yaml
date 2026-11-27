@@ -1,38 +1,58 @@
 # Caliper sheet — millimetres
-# Fill value_mm after measuring. Tag estimates elsewhere as EST in brief/reference — not here.
-# Every mating size the model needs should appear as a key below.
+# Estimates are called out in brief.md as EST. Prefer James measurements over scan alone.
 
 longest_edge:
-  value_mm: null
-  tol_mm: 0.2
-  how: "longest straight edge; also used for KIRI Measure & Rescale"
-  date: null
+  value_mm: 78
+  tol_mm: 0.5
+  how: "distance between two linkage areas; used for KIRI Measure & Rescale"
+  date: "2026-11-27"
   source: "James"
 
 scale_check_edge:
   value_mm: null
-  tol_mm: 0.2
-  how: "second distance at right angles to longest_edge (scale check)"
+  tol_mm: 0.5
+  how: "second distance at right angles to longest_edge (G2 scale check); candidate tyre_width ~70 EST"
   date: null
   source: "James"
 
 tyre_width:
-  value_mm: null
-  tol_mm: 0.5
-  how: "across the tread at the crown, where the guard sits"
-  date: null
+  value_mm: 70
+  tol_mm: 1.0
+  how: "across tread at crown where guard sits — James said about 70 (EST)"
+  date: "2026-11-27"
+  source: "James"
+
+brace_height:
+  value_mm: 23
+  tol_mm: 1.0
+  how: "brace tall (underside to top at mount) — James said about 23 (EST)"
+  date: "2026-11-27"
+  source: "James"
+
+brace_thickness:
+  value_mm: 10
+  tol_mm: 1.0
+  how: "fore-aft thickness at zip-tie path — James said about 10 (EST)"
+  date: "2026-11-27"
   source: "James"
 
 brace_to_tyre:
   value_mm: null
-  tol_mm: 0.5
-  how: "brace underside to tyre crown, along the gap the guard clears"
+  tol_mm: 1.0
+  how: "brace underside to tyre crown; maximize clearance subject to strength (open)"
   date: null
   source: "James"
 
-brace_thickness:
-  value_mm: null
-  tol_mm: 0.5
-  how: "fore-aft thickness at the mount or tie path"
-  date: null
+coverage_forward_of_brace:
+  value_mm: 180
+  tol_mm: 5
+  how: "arc length from brace toward lower linkage"
+  date: "2026-11-27"
+  source: "James"
+
+coverage_aft_of_brace:
+  value_mm: 240
+  tol_mm: 10
+  how: "arc length aft of brace over tyre; as long as one P1S piece allows"
+  date: "2026-11-27"
   source: "James"
