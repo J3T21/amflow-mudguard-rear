@@ -26,11 +26,13 @@ joints/work/*.stl
 *.mtl
 !inputs/scan/kiri_raw/3DModel.mtl
 *.3mf
+!print/**/sliced.3mf
 *.step
 !out/guard_*.step
 !joints/out/coupon_*.step
 *.stp
 *.ply
+print/_bed/
 
 # local symlink to J3T21/scan-to-print/tools
 tools

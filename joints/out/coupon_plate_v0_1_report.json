@@ -31,12 +31,13 @@
     }
   ],
   "bbox_mm": [
-    210.0,
-    200.0,
-    26.4
+    200.12,
+    125.9,
+    11.0
   ],
-  "volume_cm3": 259.25,
-  "solids": 17,
+  "volume_cm3": 46.07,
+  "solids": 12,
   "stl": "joints/out/coupon_plate_v0_1.stl",
-  "step": "joints/out/coupon_plate_v0_1.step"
+  "step": "joints/out/coupon_plate_v0_1.step",
+  "note": "Flat strip coupons on thin runners; feeler-check LAP_CLEARANCE when stacking"
 }

@@ -33,11 +33,22 @@ For this part repo the project folder is the **repo root** (not `projects/<name>
 - **G2** scale check — **PASS** (knob-to-knob ≈68 mm).
 - **G3** model v0.1 — `model/rear_guard.py` (aft + fwd). Rebuild: `.venv/bin/python model/rear_guard.py`.
 - **G4** — **PASS** (`fit/g4_v0_1.json`). AFT_ARC 240→200 mm; lap interference 0.
-- **G5** — **PASS** (`joints/joint_spec.md`, `fit/v0_1/practicality.md`). Coupon plate ready.
+- **G5** — **PASS** (`joints/joint_spec.md`, `fit/v0_1/practicality.md`).
+- **G6** — **PASS** — print files in `print/` (see `print/print_review_v0_1.md`).
+
+## Print (v0.1)
+
+| Plate | File | Time | Filament |
+|-------|------|-----:|---------:|
+| Coupons C1–C4 | `print/coupon_v0_1/sliced.3mf` | 2 h 47 m | 42 g |
+| Guard aft | `print/guard_aft_v0_1/sliced.3mf` | 9 h 17 m | 135 g |
+| Guard fwd | `print/guard_fwd_v0_1/sliced.3mf` | 7 h 51 m | 114 g |
+
+**Print coupons first**, then full guards after clearances.
 
 ## Next
 
-1. **G6** headless slice (72D TPU) when ready to print coupons / pieces.
+1. **G7** — print coupons; note fit in `fit/v0_1/`.
 2. Caliper brace height/thickness (still EST ~23×10) when convenient.
 
 ```bash

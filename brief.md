@@ -65,3 +65,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 - 2026-11-27 G3 model v0.1: revolve U-shield, brace saddle, lap + 3 ties, stay wings. `model/rear_guard.py` → `out/guard_{aft,fwd}_v0_1.{stl,step}`. Onshape 0.
 - 2026-11-27 G4 **PASS** (v0.1): AFT_ARC 240→200 for P1S bed; watertight; SF≥5.0 (tie slot). Lap ownership fixed (interference 0). c2m deferred (frame align). `fit/g4_v0_1.json`. Onshape 0.
 - 2026-11-27 G5 + practicality **PASS**: `joints/joint_spec.md`, coupon plate `joints/out/coupon_plate_v0_1.*`, `fit/v0_1/practicality.md`. Onshape 0.
+- 2026-11-27 G6 **PASS**: Orca 2.5.2 tpu72d slices — coupon 2h47/42g, aft 9h17/135g, fwd 7h51/114g. `print/*/sliced.3mf`, `print/print_review_v0_1.md`. Onshape 0.
