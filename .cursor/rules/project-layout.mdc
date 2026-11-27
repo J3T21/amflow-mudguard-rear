@@ -1,0 +1,44 @@
+---
+description: Project folder layout and hand-off paths for scan-to-print jobs
+alwaysApply: true
+---
+
+# Project layout
+
+This repo is a **standalone part job** (same shape as fox-awl-front). The project folder is the **repo root**, not `projects/<name>/`.
+
+```
+./
+  brief.md
+  inputs/
+    calipers.yaml
+    scan_raw.stl          # mm, lowercase; or convert OBJ×1000
+    photos/
+  ref/
+    reference.json
+    scale_check.md
+    scan_clean.stl
+    sections/             # numeric loops / JSON; PNGs not required
+    interface_*.step
+  joints/
+    joint_spec.md
+    joint_<name>.py
+  model/
+    <part>.py             # PARAMS + build() + export()
+    report_<ver>.json
+  out/
+    <part>_<ver>.{step,3mf,stl}
+    <part>_<ver>_report.json
+  print/
+    <part>_<ver>_sliced.3mf
+    print_review_<ver>.md
+  fit/
+    <ver>.md
+    <ver>/practicality.md
+```
+
+Versions are `v<major>.<minor>`; git-tag each version sent to James. Coupons are `<ver>-coupon<N>`.
+
+Do not run `tools/new_project.sh` here — the folders already exist at the root. Pipeline tools and docs still live in [J3T21/scan-to-print](https://github.com/J3T21/scan-to-print). Never invent dimensions missing from `inputs/calipers.yaml` — stop and ask.
+
+**Lean handoff:** paths + numbers only. Do not require `out/renders/` or PNG proof images.

@@ -1,0 +1,26 @@
+---
+description: Standing rules for James Taylor's KIRI → build123d → print pipeline
+alwaysApply: true
+---
+
+# Standing rules (3D scan-to-print)
+
+1. **Calipers drive dimensions.** Mating sizes, hole spacing, bores, flats and stock thickness come from `inputs/calipers.yaml`. The scan gives shape, position and a check. A photo estimate is last resort, tagged `EST`, and listed as an open question. Never present an estimate as fact.
+
+2. **The scan is reference only.** Rebuild every part parametrically in build123d. Never print, boolean against, or "repair into" a scan mesh. An STL imported into build123d has zero volume — "0 holes"/"invalid" on it is not a measurement. KIRI scans must be photogrammetry (not LiDAR), rescaled with Measure & Rescale, and checked against a second caliper distance at right angles. KIRI OBJ loads in metres: convert ×1000 to mm. Prefer lowercase extensions.
+
+3. **Symmetric modelling.** Model from the clean side and mirror. Do not overfit scan noise; use smooth datums. Flag detail finer than 3× scan noise as unreliable.
+
+4. **Named parameters.** Every functional size is a top-level `UPPER_CASE` constant with its source in a comment (`# CALIPER <date>`, `# SCAN`, `# EST`, `# COUPON <id>`). No magic numbers in geometry code.
+
+5. **Verify offline before anything goes to James.** validate (gate PASS), design_audit (no unexplained brittle params), analyze_printability with `build_volume "250 250 250"`, deviation/fit against the reference, strength hand-calc with SF ≥ 3, watertight mesh (0 open / 0 non-manifold edges), practicality after joints, and a headless Orca slice. Report the numbers, not "looks fine". No blind retries: each retry names the cause it fixes; max 2 per gate, then ask James. **No required PNG renders.**
+
+6. **Test pieces first.** New interfaces get a thin coupon of just the interface with 2–4 clearance variants on one plate before the full part.
+
+7. **Printer and materials.** Bambu P1S, ~250 mm usable (256³). Default **72D TPU**: nozzle 230 °C (235 first layer), bed 40 °C textured PEI, ~4 mm³/s, **0.8 mm retraction**, tree supports (build-plate-only off), top Z distance 0.3, brim, 3 walls, support blockers in slots and grooves. Tip sag: slower outer wall, overhang cooling, longer min layer time. Dry 65–70 °C 6–8 h. PETG is the alternative (240–250 °C, 70–80 °C bed).
+
+8. **Cost.** Cursor cloud agents only when the job needs them, and ALWAYS with model `"auto"` (never a named or max model). Use slim MCP tool lists. Keep chat light: link files and commits — **0 images by default**.
+
+9. **Onshape is RETIRED** for new work. Legacy reads only with James's explicit OK. Report `Onshape 0` in every hand-back.
+
+10. **Files.** In this standalone part repo everything lives at the root in `{inputs,ref,joints,model,out,print,fit}/` in git. Hand off by path. CAD wrappers and docs stay in [J3T21/scan-to-print](https://github.com/J3T21/scan-to-print) (`tools/`, `docs/pipeline.md`, `docs/lessons.md`, `docs/feasibility.md`). Orchestrator: `/scan-to-print` → `.cursor/skills/scan-to-print/`.

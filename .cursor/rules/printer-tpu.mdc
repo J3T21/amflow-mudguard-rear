@@ -1,0 +1,20 @@
+---
+description: Bambu P1S and 72D TPU / PETG print defaults
+alwaysApply: true
+---
+
+# Printer and filament defaults
+
+- **Printer:** Bambu Lab P1S, 0.4 mm nozzle, textured PEI. Plan parts to ≤245×245×245 mm with margin (usable ~250 mm; build volume 256³).
+- **Default filament: 72D TPU**
+  - Nozzle 230 °C / first layer 235 °C
+  - Bed 40 °C, textured PEI (glue-free release)
+  - ~4 mm³/s volumetric, **0.8 mm retraction** (tip stringing), minimal retractions
+  - Tree supports, top Z 0.3, brim on, **3 walls**
+  - Tip sag levers: outer wall ~20 mm/s, overhang fan ~25%, min layer ~12 s, denser trees ~32°
+  - Support blockers in tie slots and grooves
+  - Dry 65–70 °C for 6–8 h before printing
+- **Alternative: PETG** — 240–250 °C, bed 70–80 °C, cooling tuned for bridges.
+- Slice with `tools/slice.sh <model.3mf|stl> tpu72d|petg [outdir]`. Orca CLI does **not** accept STEP — feed 3MF or STL.
+- If shipping Bambu Studio JSON presets: Semver `"version"` + non-empty `compatible_printers` required for import.
+- Prefer 3+ perimeters on structural TPU walls. Review supports, orientation vs load, and first-layer contact before handing to James. Hand back numbers (time, grams, FIX list) — no required renders.

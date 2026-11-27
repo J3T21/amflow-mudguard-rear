@@ -19,14 +19,22 @@ print/      sliced 3MF and print review
 fit/        coupon notes and practicality
 ```
 
+## /scan-to-print skill
+
+Skills and standing rules are vendored from [J3T21/scan-to-print](https://github.com/J3T21/scan-to-print) under `.cursor/skills/` and `.cursor/rules/`. They also sit in `~/.cursor/skills` for **Sync Skills for Cloud Agents**.
+
+In Agent chat, type `/` and pick **scan-to-print**, then give product, material, specs, and the KIRI OBJ path. Confirm under Customize → Skills.
+
+For this part repo the project folder is the **repo root** (not `projects/<name>/`).
+
 ## Next
 
 1. Answer the open questions in `brief.md`.
 2. Fill `inputs/calipers.yaml` (values stay null until measured).
 3. Drop a KIRI photogrammetry export in `inputs/` if a scan is needed (OBJ is metres; convert ×1000 to mm).
-4. Run the gates from scan-to-print, starting at G2 once the brief and calipers exist.
+4. Invoke `/scan-to-print` (or run G2 onward once the brief and calipers exist).
 
 ```bash
-# from a checkout of J3T21/scan-to-print, pointed at this tree
+# CAD / slicer env still comes from a checkout of J3T21/scan-to-print
 bash tools/setup_env.sh
 ```

@@ -1,0 +1,12 @@
+---
+description: Cloud agent model and cost discipline
+alwaysApply: true
+---
+
+# Cloud agents and cost
+
+- Every Cursor cloud agent launch uses **`model: "auto"`**. No exceptions, no named models, no "max".
+- Prefer running tools in this workspace over launching a cloud agent. Launch only for long or repo-scale jobs.
+- Slim MCP lists: build123d-mcp with drawing tools disabled; ScanRuler `--tools compact` when used.
+- End every hand-back with: `Tools: <MCP calls by server>, scripts run, cloud agents (id, model=auto, minutes), Onshape 0`.
+- Keep a running cost ledger in `brief.md`.
