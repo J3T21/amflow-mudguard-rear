@@ -1,5 +1,17 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v0.6 (OBJ glove brace sock)
+
+Brace mount top face is lofted from the KIRI scan underside
+(`inputs/scan/kiri_raw/3DModel.obj` → `ref/sections/brace_glove.json`),
+offset by 0.6 mm — Sicomtb-style glove fit. Shell remains a continuous C.
+
+```bash
+.venv/bin/python model/extract_brace_glove.py
+.venv/bin/python model/rear_guard.py   # → out/guard_{aft,fwd}_v0_6.stl
+```
+
+
 ## Current revision — v0.5 (circular C + curved brace sock)
 
 Shell is a **continuous circular-arc C** around the tyre (not M-shaped).

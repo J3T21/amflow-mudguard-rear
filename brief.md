@@ -69,3 +69,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 - 2026-11-27 G3–G6 **v0.2 PASS** (agent self-scrutiny): flanges toward tyre; tip taper; G4/G5p/G6 numbers in fit/ + print/. Onshape 0.
 - 2026-11-27 G3–G6 **v0.4 PASS**: uniform tyre curve + molded brace sock (Sicomtb mount); G4/G5p/G6 in fit/ + print/. Onshape 0.
 - 2026-11-27 G3–G6 **v0.5 PASS**: circular-arc C (no M) + curved brace sock from scan; G4/G5p/G6 in fit/ + print/. Onshape 0.
+- 2026-11-28 G3–G6 **v0.6 PASS**: OBJ glove sock (brace underside from 3DModel.obj); mean fit err 0.46 mm. Onshape 0.
