@@ -1,0 +1,167 @@
+{
+  "gate": "G4",
+  "version": "v0.7",
+  "status": "PASS",
+  "failing": [],
+  "validate": {
+    "aft": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 90028.8,
+      "bbox_mm": [
+        82.99,
+        217.85,
+        99.85
+      ]
+    },
+    "fwd": {
+      "n_solids": 1,
+      "passes_gate": true,
+      "volume_mm3": 37951.5,
+      "bbox_mm": [
+        82.99,
+        177.98,
+        63.55
+      ]
+    }
+  },
+  "printability": {
+    "aft": {
+      "bbox_sorted_mm": [
+        82.99,
+        99.85,
+        217.85
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    },
+    "fwd": {
+      "bbox_sorted_mm": [
+        63.55,
+        82.99,
+        177.98
+      ],
+      "fits_250": true,
+      "fits_245_margin": true,
+      "findings": []
+    }
+  },
+  "watertight": {
+    "aft": {
+      "is_watertight": true,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 7598
+    },
+    "fwd": {
+      "is_watertight": true,
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "faces": 2054
+    }
+  },
+  "strength": {
+    "sigma_allow_MPa": 35.0,
+    "cases": [
+      {
+        "name": "zip_tie_hole_bearing",
+        "SF": 17.14,
+        "pass": true
+      },
+      {
+        "name": "sock_wall_3ties",
+        "SF": 50.4,
+        "pass": true
+      },
+      {
+        "name": "local_tip_flex_10N",
+        "SF": 8.86,
+        "pass": true
+      }
+    ],
+    "passes_gate": true
+  },
+  "flange_direction": {
+    "aft": {
+      "r_min": 306.0,
+      "r_max": 348.16,
+      "r_side_min": 306.0,
+      "INNER_R": 320.0,
+      "walls_toward_axle": true,
+      "pass": true
+    },
+    "fwd": {
+      "r_min": 306.0,
+      "r_max": 322.4,
+      "r_side_min": 306.0,
+      "INNER_R": 320.0,
+      "walls_toward_axle": true,
+      "pass": true
+    }
+  },
+  "glove_fit": {
+    "n": 43,
+    "mean_err_mm": 0.04,
+    "p50_err_mm": 0.22,
+    "p90_abs_err_mm": 2.85,
+    "SOCK_GAP": 0.6,
+    "wrap_lips": true,
+    "aft_lip_zmax": 346.66,
+    "fwd_lip_zmax": 346.4,
+    "pass": true
+  },
+  "tie_holes": {
+    "holes": {
+      "aft@-22.0": true,
+      "fwd@-22.0": true,
+      "aft@0.0": true,
+      "fwd@0.0": true,
+      "aft@22.0": true,
+      "fwd@22.0": true
+    },
+    "open_count": 6,
+    "expected": 6,
+    "pass": true
+  },
+  "clearance_fit": {
+    "lap_fitcheck": {
+      "design_tris": 7598.0,
+      "ref_tris": 2054.0,
+      "design_watertight": "True",
+      "ref_watertight": "True",
+      "interference_mm3": 0.0,
+      "min_gap_mm": 0.213,
+      "p1_gap_mm": 0.487,
+      "p50_gap_mm": 61.793,
+      "penetrating_samples_pct": 0.0
+    }
+  },
+  "shape": {
+    "continuous_c": true,
+    "wrapping_cradle": true,
+    "params": {
+      "INNER_R": 320.0,
+      "SHIELD_HALF_W": 40.0,
+      "FLANGE_DROP": 14.0,
+      "C_arc_R": 64.14,
+      "SOCK_GAP": 0.6,
+      "BRACE_X_SPAN": 30.0,
+      "glove_json": "ref/sections/brace_glove.json",
+      "FWD_ARC": 180.0,
+      "AFT_ARC": 200.0
+    }
+  },
+  "gates": {
+    "validate": true,
+    "design_audit": true,
+    "printability": true,
+    "deviation_fit": true,
+    "strength_SF": true,
+    "watertight": true,
+    "flange_direction": true,
+    "continuous_c": true,
+    "glove_fit": true,
+    "tie_holes": true
+  }
+}

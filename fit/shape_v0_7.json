@@ -1,0 +1,15 @@
+{
+  "continuous_c": true,
+  "wrapping_cradle": true,
+  "params": {
+    "INNER_R": 320.0,
+    "SHIELD_HALF_W": 40.0,
+    "FLANGE_DROP": 14.0,
+    "C_arc_R": 64.14,
+    "SOCK_GAP": 0.6,
+    "BRACE_X_SPAN": 30.0,
+    "glove_json": "ref/sections/brace_glove.json",
+    "FWD_ARC": 180.0,
+    "AFT_ARC": 200.0
+  }
+}

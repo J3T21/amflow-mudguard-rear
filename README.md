@@ -1,5 +1,16 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v0.7 (wrapping brace cradle)
+
+U-cradle wraps the seatstay brace underside (from OBJ) and up both sides.
+Zip-tie holes pierce the lips on either side of the channel — ties go over the brace.
+
+```bash
+.venv/bin/python model/extract_brace_glove.py
+.venv/bin/python model/rear_guard.py   # → out/guard_{aft,fwd}_v0_7.stl
+```
+
+
 ## Current revision — v0.6 (OBJ glove brace sock)
 
 Brace mount top face is lofted from the KIRI scan underside

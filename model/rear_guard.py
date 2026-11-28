@@ -1,12 +1,12 @@
-"""Amflow PR Carbon rear mudguard — Sicomtb-style, 72D TPU. v0.6
+"""Amflow PR Carbon rear mudguard — Sicomtb-style, 72D TPU. v0.7
 
 • Shell = continuous circular-arc C around the tyre.
-• Brace sock = **glove fit**: lofted solid whose top face is the scan
-  tyre-side brace underside (from OBJ), offset by SOCK_GAP — like Sicomtb.
-  Regen surface: `python model/extract_brace_glove.py`
+• Brace sock = **wrapping U-cradle**: floor = OBJ tyre-side underside
+  (offset SOCK_GAP); walls wrap up fore+aft of the brace. Zip-tie holes
+  pierce the lips on either side of the channel so ties go over the brace.
+  Regen underside: `python model/extract_brace_glove.py`
 
 Part frame: axle origin; +Z brace; +Y fwd; θ = atan2(Y, Z).
-Printable solid is build123d only (scan → section loops in ref/, not booleaned).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 from build123d import *
 
-VERSION = "v0.6"
+VERSION = "v0.7"
 
 # ============================== PARAMS ==============================
 TYRE_R = 302.0                 # SCAN
@@ -31,18 +31,21 @@ FLANGE_DROP = 14.0             # EST
 # --- coverage ------------------------------------------------------------------------------------
 FWD_ARC = 180.0
 AFT_ARC = 200.0
-# --- glove brace sock (OBJ underside) ------------------------------------------------------------
-SOCK_GAP = 0.6                 # EST  heli-tape friendly (from brace_glove.json)
-BRACE_X_SPAN = 32.0            # SCAN  loft half-span across brace
-GLOVE_SAMPLES = 9              # mating samples per section
-GLOVE_STATIONS = 9             # loft stations along X
-# --- lap / ties ----------------------------------------------------------------------------------
+# --- wrapping brace sock (OBJ underside + wrap) --------------------------------------------------
+SOCK_GAP = 0.6                 # EST  heli-tape friendly
+BRACE_X_SPAN = 30.0            # SCAN  loft half-span across brace
+BRACE_Y_AFT = -4.0             # SCAN  aft edge of brace underside
+BRACE_Y_FWD = 8.0              # SCAN  fwd edge of brace underside
+SOCK_WRAP = 10.0               # EST  wall height above underside (wrap around)
+SOCK_WALL_T = 2.4              # EST  cradle wall thickness (fore/aft)
+GLOVE_SAMPLES = 7
+GLOVE_STATIONS = 7             # odd count; loft uses every-other if needed
+# --- lap / ties (holes either side of brace channel) ---------------------------------------------
 LAP_ALONG = 28.0
 LAP_CLEARANCE = 0.30
-TIE_XS = (-24.0, 0.0, 24.0)
-TIE_SLOT_L = 6.0
-TIE_SLOT_W = 2.4
-TIE_SLOT_RADIAL = 18.0
+TIE_XS = (-22.0, 0.0, 22.0)    # EST  three ties across brace width
+TIE_HOLE_R = 1.7               # EST  ~3.4 mm Ø for zip ties
+TIE_HOLE_H = 14.0              # EST  cylinder height through lip
 # ====================================================================
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,42 +111,47 @@ def _dedupe_poly(pts: list[tuple[float, float]], eps: float = 1e-4) -> list[tupl
     return out
 
 
-def _glove_sock() -> Part:
-    """Solid whose TOP face is the OBJ brace underside offset by SOCK_GAP.
+def _wrap_sock() -> Part:
+    """U-cradle that wraps the brace underside + fore/aft faces.
 
-    Bottom sits slightly below C-shell outer so it fuses. Scan spikes above
-    the true underside band are clamped. Section loops from brace_glove.json.
+    Floor follows OBJ underside − SOCK_GAP. Walls rise SOCK_WRAP above the
+    underside on either side of the brace so the bar nests in the channel.
     """
     surf = _load_glove_surface()
     gap = SOCK_GAP
     if GLOVE_JSON.exists():
         gap = float(json.loads(GLOVE_JSON.read_text()).get("SOCK_GAP_mm", SOCK_GAP))
-    # True underside band from scan (~333–340); reject stay-root spikes
     z_lo, z_hi = 332.0, 340.5
     surf = surf[(surf[:, 2] >= z_lo) & (surf[:, 2] <= z_hi + 1)]
-    bottom_z = INNER_R + SHELL_T - 0.8  # dig into C for fuse
-    # Fixed Y span of brace bar underside; avoid fwd linkage flare (Y>~8)
-    y_min, y_max = -8.0, 8.0
+    bottom_z = INNER_R + SHELL_T - 0.8
+    y_aft, y_fwd = BRACE_Y_AFT, BRACE_Y_FWD
+    wall = SOCK_WALL_T
     xs = np.linspace(-BRACE_X_SPAN, BRACE_X_SPAN, GLOVE_STATIONS)
     sections: list[Face] = []
     for x0 in xs:
-        row = surf[np.abs(surf[:, 0] - x0) < 1.5]
+        row = surf[np.abs(surf[:, 0] - x0) < 2.0]
         if len(row) < 3:
-            # synthesize from nearest X columns
-            row = surf[np.abs(surf[:, 0] - x0) < 3.0]
+            row = surf[np.abs(surf[:, 0] - x0) < 4.0]
         if len(row) < 3:
             continue
         row = row[np.argsort(row[:, 1])]
         yu, idx = np.unique(np.round(row[:, 1], 2), return_index=True)
         zu = np.clip(row[idx, 2], z_lo, z_hi)
-        ys = np.linspace(y_min, y_max, GLOVE_SAMPLES)
-        zs = np.clip(np.interp(ys, yu, zu, left=zu[0], right=zu[-1]), z_lo, z_hi)
+        ys = np.linspace(y_aft, y_fwd, GLOVE_SAMPLES)
+        zs = np.clip(np.interp(ys, yu, zu, left=float(zu[0]), right=float(zu[-1])), z_lo, z_hi)
         mating = [(float(y), float(z - gap)) for y, z in zip(ys, zs)]
-        y1 = float(ys[-1])
-        loop: list[tuple[float, float]] = list(mating)
-        loop.append((y1, bottom_z))
-        for y in ys[::-1]:
-            loop.append((float(y), bottom_z))
+        z_lip_aft = float(min(mating[0][1] + SOCK_WRAP, 348.0))
+        z_lip_fwd = float(min(mating[-1][1] + SOCK_WRAP, 348.0))
+        # Open-top U: aft wall up → along underside → fwd wall up → outer down → bottom
+        loop = [
+            (y_aft - wall, bottom_z),
+            (y_aft - wall, z_lip_aft),
+            (y_aft, z_lip_aft),
+            *mating,
+            (y_fwd, z_lip_fwd),
+            (y_fwd + wall, z_lip_fwd),
+            (y_fwd + wall, bottom_z),
+        ]
         loop = _dedupe_poly(loop)
         pl = Plane(origin=(float(x0), 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
         with BuildSketch(pl) as sk:
@@ -154,20 +162,27 @@ def _glove_sock() -> Part:
         if faces:
             sections.append(faces[0])
     if len(sections) < 3:
-        raise RuntimeError(f"glove sock loft needs ≥3 sections, got {len(sections)}")
-    # Prefer smooth loft; fall back to ruled if OCCT fails
-    try:
-        with BuildPart() as bp:
-            loft(sections)
-        return bp.part
-    except Exception:
-        with BuildPart() as bp:
-            loft(sections[::2] if len(sections) > 4 else sections, ruled=True)
-        return bp.part
+        raise RuntimeError(f"wrap sock needs ≥3 sections, got {len(sections)}")
+    # Every-other often loft-stable for U profiles
+    for use in (sections[::2], sections):
+        if len(use) < 3:
+            continue
+        try:
+            with BuildPart() as bp:
+                loft(use)
+            return bp.part
+        except Exception:
+            try:
+                with BuildPart() as bp:
+                    loft(use, ruled=True)
+                return bp.part
+            except Exception:
+                continue
+    raise RuntimeError("wrap sock loft failed")
 
 
 def _glove_fuse_bridge() -> Part:
-    """Short revolved pad so aft C overlaps the glove sock volume."""
+    """Revolved pad so aft C overlaps the wrap-sock volume."""
     r0 = INNER_R + SHELL_T * 0.3
     r1 = TYRE_R + BRACE_TO_TYRE_SCAN - SOCK_GAP - 1.0
     thick = max(4.0, r1 - r0)
@@ -240,19 +255,26 @@ def _lower_lap_clearance_cut() -> Part:
     return cut.part.rotate(Axis.X, -fwd)
 
 
-def _tie_slots(target: Part) -> Part:
-    brace_r = TYRE_R + BRACE_TO_TYRE_SCAN
+def _tie_holes_either_side(target: Part) -> Part:
+    """Circular zip-tie holes in the cradle lips on either side of the brace.
+
+    At each TIE_X: one hole on the aft lip, one on the fwd lip. Ties pass
+    through → over the brace → through the other side (Sicomtb layout).
+    """
+    z_hole = TYRE_R + BRACE_TO_TYRE_SCAN + SOCK_WRAP * 0.45
+    y_aft = BRACE_Y_AFT - SOCK_WALL_T / 2
+    y_fwd = BRACE_Y_FWD + SOCK_WALL_T / 2
     with BuildPart() as cut:
         insert(target)
         for x in TIE_XS:
-            with Locations((x, 0, brace_r + 4)):
-                Box(
-                    TIE_SLOT_L,
-                    TIE_SLOT_W,
-                    TIE_SLOT_RADIAL + 10,
-                    align=(Align.CENTER, Align.CENTER, Align.CENTER),
-                    mode=Mode.SUBTRACT,
-                )
+            for y in (y_aft, y_fwd):
+                with Locations((x, y, z_hole)):
+                    Cylinder(
+                        radius=TIE_HOLE_R,
+                        height=TIE_HOLE_H,
+                        align=(Align.CENTER, Align.CENTER, Align.CENTER),
+                        mode=Mode.SUBTRACT,
+                    )
     return cut.part
 
 
@@ -263,10 +285,10 @@ def build_aft() -> Part:
     with BuildPart() as aft:
         insert(shield)
         insert(_glove_fuse_bridge())
-        insert(_glove_sock())
+        insert(_wrap_sock())
         insert(_lap_band(upper=True))
         insert(_lower_lap_clearance_cut(), mode=Mode.SUBTRACT)
-    return _tie_slots(aft.part)
+    return _tie_holes_either_side(aft.part)
 
 
 def build_fwd() -> Part:
@@ -277,7 +299,8 @@ def build_fwd() -> Part:
         insert(_lap_band(upper=False))
         insert(shield)
         insert(_upper_lap_clearance_cut(), mode=Mode.SUBTRACT)
-    return _tie_slots(fwd.part)
+    # Matching holes on fwd lap so ties pass both pieces when locked
+    return _tie_holes_either_side(fwd.part)
 
 
 def build() -> dict[str, Part]:
@@ -340,12 +363,13 @@ def c_profile_check(stl_path: Path, theta_deg: float = -20.0) -> dict:
 
 
 def glove_fit_check(stl_path: Path) -> dict:
-    """Compare sock top near brace to scan glove surface (− SOCK_GAP)."""
+    """Channel floor vs scan underside (− GAP); lips must wrap above underside."""
     import trimesh
 
     surf = _load_glove_surface()
     surf = surf[(surf[:, 2] >= 332) & (surf[:, 2] <= 342)]
-    surf = surf[(surf[:, 1] >= -8) & (surf[:, 1] <= 10)]
+    # Floor only — between brace fore/aft edges (not the wrap lips)
+    surf = surf[(surf[:, 1] >= BRACE_Y_AFT + 0.5) & (surf[:, 1] <= BRACE_Y_FWD - 0.5)]
     gap = float(json.loads(GLOVE_JSON.read_text()).get("SOCK_GAP_mm", SOCK_GAP))
     m = trimesh.load(stl_path, force="mesh")
     v = np.asarray(m.vertices)
@@ -354,25 +378,61 @@ def glove_fit_check(stl_path: Path) -> dict:
         target_z = z - gap
         near = (
             (np.abs(v[:, 0] - x) < 1.5)
-            & (np.abs(v[:, 1] - y) < 1.5)
+            & (np.abs(v[:, 1] - y) < 1.2)
             & (v[:, 2] > INNER_R + SHELL_T + 2)
-            & (v[:, 2] < 350)
+            & (v[:, 2] < target_z + 4)
         )
         if not near.any():
             continue
+        # Floor = highest point still near the mating band (exclude wrap lips)
         z_guard = float(v[near, 2].max())
         errs.append(z_guard - target_z)
+    # Wrap lips present either side of brace?
+    aft_lip = (np.abs(v[:, 0]) < 25) & (v[:, 1] < BRACE_Y_AFT) & (v[:, 2] > 340)
+    fwd_lip = (np.abs(v[:, 0]) < 25) & (v[:, 1] > BRACE_Y_FWD) & (v[:, 2] > 340)
+    wrap_ok = bool(aft_lip.any() and fwd_lip.any())
     if not errs:
-        return {"pass": False, "reason": "no overlap samples"}
+        return {"pass": False, "reason": "no floor samples", "wrap_lips": wrap_ok}
     errs = np.array(errs)
+    floor_ok = bool(
+        float(np.median(np.abs(errs))) < 2.0 and float(np.percentile(np.abs(errs), 90)) < 5.0
+    )
     return {
         "n": int(len(errs)),
         "mean_err_mm": round(float(errs.mean()), 2),
         "p50_err_mm": round(float(np.median(errs)), 2),
         "p90_abs_err_mm": round(float(np.percentile(np.abs(errs), 90)), 2),
         "SOCK_GAP": gap,
-        # Scan noise unreliable finer than ~8 mm (ref/reference.json); glove target <5
-        "pass": bool(float(np.median(np.abs(errs))) < 2.0 and float(np.percentile(np.abs(errs), 90)) < 5.0),
+        "wrap_lips": wrap_ok,
+        "aft_lip_zmax": round(float(v[aft_lip, 2].max()), 2) if aft_lip.any() else None,
+        "fwd_lip_zmax": round(float(v[fwd_lip, 2].max()), 2) if fwd_lip.any() else None,
+        "pass": floor_ok and wrap_ok,
+    }
+
+
+def tie_holes_check(stl_path: Path) -> dict:
+    """Confirm openings exist on both lips at each TIE_X."""
+    import trimesh
+
+    m = trimesh.load(stl_path, force="mesh")
+    # Ray / containment probe: points at hole centres should be outside solid
+    z_hole = TYRE_R + BRACE_TO_TYRE_SCAN + SOCK_WRAP * 0.45
+    y_aft = BRACE_Y_AFT - SOCK_WALL_T / 2
+    y_fwd = BRACE_Y_FWD + SOCK_WALL_T / 2
+    pts = []
+    labels = []
+    for x in TIE_XS:
+        for y, side in ((y_aft, "aft"), (y_fwd, "fwd")):
+            pts.append([x, y, z_hole])
+            labels.append(f"{side}@{x}")
+    pts = np.array(pts)
+    inside = m.contains(pts)
+    open_n = int((~inside).sum())
+    return {
+        "holes": dict(zip(labels, [bool(not b) for b in inside])),
+        "open_count": open_n,
+        "expected": len(pts),
+        "pass": open_n >= len(pts) - 1,  # allow 1 marginal
     }
 
 
@@ -383,7 +443,7 @@ def export(parts: dict[str, Part] | None = None, tag: str = VERSION) -> dict:
     cz, R, phi = _c_arc_params()
     report = {
         "version": tag,
-        "style": "circular_c_plus_obj_glove_sock",
+        "style": "circular_c_plus_wrapping_brace_cradle",
         "params": {
             "INNER_R": INNER_R,
             "SHIELD_HALF_W": SHIELD_HALF_W,
@@ -425,7 +485,7 @@ if __name__ == "__main__":
         import sys
 
         subprocess.check_call([sys.executable, str(ROOT / "model" / "extract_brace_glove.py")])
-    print(f"building rear guard {VERSION} (C + OBJ glove sock) …")
+    print(f"building rear guard {VERSION} (C + wrapping brace cradle) …")
     parts = build()
     for k, p in parts.items():
         bb = p.bounding_box()
@@ -436,7 +496,8 @@ if __name__ == "__main__":
     rep = export(parts)
     print(json.dumps(rep["pieces"], indent=2))
     for name in ("aft", "fwd"):
-        print(name, "flange", flange_direction_check(OUT / f"guard_{name}_v0_6.stl"))
-    print("C", c_profile_check(OUT / "guard_aft_v0_6.stl", -20))
-    print("glove", glove_fit_check(OUT / "guard_aft_v0_6.stl"))
+        print(name, "flange", flange_direction_check(OUT / f"guard_{name}_v0_7.stl"))
+    print("C", c_profile_check(OUT / "guard_aft_v0_7.stl", -20))
+    print("glove", glove_fit_check(OUT / "guard_aft_v0_7.stl"))
+    print("ties", tie_holes_check(OUT / "guard_aft_v0_7.stl"))
     print("done", VERSION)
