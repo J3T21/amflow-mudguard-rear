@@ -1,9 +1,9 @@
-"""v0.9 — Smooth C brace from denoised sections + stay flares + open-top glove.
+"""v1.0 — Smooth C brace + deep wrap glove (underside full, slight top shoulders).
 
 1. Loft ref/sections/brace_sections.json → brace solid (smooth stadium + flares)
-2. Export ref/interface_brace.step + out/brace_ref_v0_9.stl
-3. Deviation vs denoised underside → fit/brace_ref_v0_9.json (gate mean ≤ 1.5 mm)
-4. Glove = loft(outer) − loft(inner), top cut open → out/brace_glove_v0_9.{stl,step}
+2. Export ref/interface_brace.step + out/brace_ref_v1_0.stl
+3. Deviation vs denoised underside → fit/brace_ref_v1_0.json (gate mean ≤ 1.5 mm)
+4. Glove = loft(outer) − loft(inner), narrow top slit → out/brace_glove_v1_0.{stl,step}
 
 No mudguard. No zip-tie holes.
 """
@@ -33,13 +33,14 @@ OBJ = ROOT / "inputs" / "scan" / "kiri_raw" / "3DModel.obj"
 SMOOTH_MESH = ROOT / "ref" / "brace_band_smooth.stl"
 OUT_DIR = ROOT / "out"
 REF_STEP = ROOT / "ref" / "interface_brace.step"
-FIT = ROOT / "fit" / "brace_ref_v0_9.json"
+FIT = ROOT / "fit" / "brace_ref_v1_0.json"
 
-VERSION = "v0.9"
+VERSION = "v1.0"
 
 SOCK_GAP = 0.6  # EST heli-tape / print clearance
 SOCK_WALL = 2.4  # EST wrap wall thickness
-OPEN_TOP_FRAC = 0.55  # cut above this fraction of brace height (semi-open top)
+OPEN_TOP_FRAC = 0.88  # EST — lips over top shoulders; ~12% height left open
+TOP_WRAP_MIN_FRAC = 0.82  # gate — glove must reach past shoulders
 X_TRIM = 34.0  # SCAN — wrap flared ends (half brace_width_across_stays)
 # Scan-visible height above underside (photogrammetry rarely sees full top)
 SCAN_VISIBLE_H = 14.0
@@ -294,7 +295,13 @@ def glove_sanity(
         open_edges = -1
     gbb = glove_mesh.bounds
     bbb = brace_mesh.bounds
-    open_top = bool(gbb[1, 2] < bbb[1, 2] - 1.0)
+    brace_z0, brace_z1 = float(bbb[0, 2]), float(bbb[1, 2])
+    brace_h = max(brace_z1 - brace_z0, 1e-6)
+    glove_z1 = float(gbb[1, 2])
+    # Lips past shoulders, but still a clip-on slit on top
+    shoulder_z = brace_z0 + TOP_WRAP_MIN_FRAC * brace_h
+    top_wrap = bool(glove_z1 >= shoulder_z)
+    open_top = bool(glove_z1 < brace_z1 - 1.0)
 
     rng = np.random.default_rng(1)
     bverts = np.asarray(brace_mesh.vertices)
@@ -308,7 +315,13 @@ def glove_sanity(
         "brep_volume_mm3": round(float(glove_brep_volume), 1),
         "open_edges": open_edges,
         "open_top": open_top,
+        "top_wrap": top_wrap,
+        "top_wrap_min_frac": TOP_WRAP_MIN_FRAC,
+        "glove_zmax": round(glove_z1, 3),
+        "brace_shoulder_z": round(shoulder_z, 3),
+        "brace_zmax": round(brace_z1, 3),
         "z_cut": round(float(z_cut), 3),
+        "OPEN_TOP_FRAC": OPEN_TOP_FRAC,
         "glove_bbox_mm": {
             "min": gbb[0].round(2).tolist(),
             "max": gbb[1].round(2).tolist(),
@@ -321,6 +334,7 @@ def glove_sanity(
             glove_brep_volume > 100
             and open_edges == 0
             and open_top
+            and top_wrap
             and gap_ok
         ),
     }
@@ -366,7 +380,8 @@ def main() -> None:
     sanity = glove_sanity(glove_mesh, brace_mesh, z_cut, float(glove.volume))
     print(
         f"  glove method={method} volume={glove.volume:.1f} mm³  "
-        f"open_top={sanity['open_top']} open_edges={sanity['open_edges']} → {glove_stl.name}"
+        f"open_top={sanity['open_top']} top_wrap={sanity['top_wrap']} "
+        f"open_edges={sanity['open_edges']} → {glove_stl.name}"
     )
 
     report = {

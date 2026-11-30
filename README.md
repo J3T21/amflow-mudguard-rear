@@ -1,5 +1,16 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v1.0 (deep wrap over top shoulders)
+
+Same smooth-C brace + stay flares as v0.9. Glove now wraps the tyre-side fully
+and continues slightly over the top (`OPEN_TOP_FRAC=0.88`), leaving a narrow
+clip-on slit.
+
+```bash
+.venv/bin/python model/brace_ref.py   # → out/brace_glove_v1_0.stl
+```
+
+
 ## Current revision — v0.9 (smooth C brace + stay flares)
 
 Denoised brace-band scan → one smooth stadium C lofted along X, with slight
