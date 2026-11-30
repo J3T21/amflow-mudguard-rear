@@ -1,6 +1,20 @@
 # amflow_pr_rear_mudguard
 
-## Current revision — v0.7 (wrapping brace cradle)
+## Current revision — v0.8 (brace solid + open-top wrap glove)
+
+Stop mudguard. Reconstruct the horizontal seatstay brace from the KIRI OBJ as a
+CAD solid, then wrap an open-top glove around it (no zip holes).
+
+```bash
+# unzip inputs/scan/kiri_dimensioned.zip → inputs/scan/kiri_raw/ if needed
+.venv/bin/python model/extract_brace_solid.py   # → ref/sections/brace_sections.json
+.venv/bin/python model/brace_ref.py             # → out/brace_ref_v0_8.stl + out/brace_glove_v0_8.stl
+# also: ref/interface_brace.step  fit/brace_ref_v0_8.json
+```
+
+Underside deviation gate ≤ 1.5 mm. Mudguard imprint comes after James accepts the brace.
+
+## Previous — v0.7 (wrapping brace cradle)
 
 U-cradle wraps the seatstay brace underside (from OBJ) and up both sides.
 Zip-tie holes pierce the lips on either side of the channel — ties go over the brace.

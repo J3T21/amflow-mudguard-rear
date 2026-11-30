@@ -71,3 +71,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 - 2026-11-27 G3–G6 **v0.5 PASS**: circular-arc C (no M) + curved brace sock from scan; G4/G5p/G6 in fit/ + print/. Onshape 0.
 - 2026-11-28 G3–G6 **v0.6 PASS**: OBJ glove sock (brace underside from 3DModel.obj); mean fit err 0.46 mm. Onshape 0.
 - 2026-11-28 G3–G6 **v0.7 PASS**: wrapping U-cradle + zip holes either side of brace; floor p50 0.22 mm. Onshape 0.
+- 2026-11-30 **v0.8 brace-ref + open-top glove PASS**: OBJ→sections→CAD brace (underside mean 0.80 mm); wrap glove SOCK_GAP=0.6 / WALL=2.4, open top. No mudguard. Onshape 0.

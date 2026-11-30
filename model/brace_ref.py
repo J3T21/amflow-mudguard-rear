@@ -1,0 +1,351 @@
+"""v0.8 — CAD brace solid from OBJ sections, then open-top wrap glove.
+
+1. Loft ref/sections/brace_sections.json → brace solid
+2. Export ref/interface_brace.step + out/brace_ref_v0_8.stl
+3. Deviation vs OBJ crop → fit/brace_ref_v0_8.json (gate mean ≤ 1.5 mm)
+4. Glove = loft(outer) − loft(inner), top cut open → out/brace_glove_v0_8.{stl,step}
+
+No mudguard. No zip-tie holes.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import trimesh
+from build123d import (
+    Box,
+    BuildPart,
+    BuildSketch,
+    Location,
+    Plane,
+    Polygon,
+    export_step,
+    export_stl,
+    loft,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+SECTIONS = ROOT / "ref" / "sections" / "brace_sections.json"
+ENV = ROOT / "ref" / "sections" / "molded_envelope.json"
+OBJ = ROOT / "inputs" / "scan" / "kiri_raw" / "3DModel.obj"
+OUT_DIR = ROOT / "out"
+REF_STEP = ROOT / "ref" / "interface_brace.step"
+FIT = ROOT / "fit" / "brace_ref_v0_8.json"
+
+VERSION = "v0.8"
+
+SOCK_GAP = 0.6  # EST heli-tape / print clearance
+SOCK_WALL = 2.4  # EST wrap wall thickness
+OPEN_TOP_FRAC = 0.55  # cut above this fraction of brace height (semi-open top)
+X_TRIM = 30.0  # glove X half-span between stays
+# Scan-visible height above underside (photogrammetry rarely sees full top)
+SCAN_VISIBLE_H = 14.0
+
+
+def _load_sections() -> list[dict]:
+    return json.loads(SECTIONS.read_text())["sections"]
+
+
+def _sketch_at_x(loop_yz, x: float):
+    pl = Plane(origin=(x, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
+    pts = [(float(y), float(z)) for y, z in loop_yz]
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts = pts[:-1]
+    with BuildSketch(pl) as sk:
+        Polygon(*pts)
+    return sk.sketch
+
+
+def _expand_loop(loop_yz: np.ndarray, amount: float, n_out: int = 48) -> np.ndarray:
+    """Outward offset of closed YZ loop via shapely buffer."""
+    from shapely.geometry import Polygon as ShapelyPolygon
+
+    pts = np.asarray(loop_yz, dtype=float)
+    poly = ShapelyPolygon(pts)
+    if not poly.is_valid:
+        poly = poly.buffer(0)
+    if amount >= 0:
+        out = poly.buffer(amount, join_style=1)
+    else:
+        out = poly.buffer(amount, join_style=1)
+    if out.is_empty:
+        raise RuntimeError("loop buffer empty")
+    if out.geom_type == "MultiPolygon":
+        out = max(out.geoms, key=lambda g: g.area)
+    coords = np.asarray(out.exterior.coords[:-1], dtype=float)
+    # Resample to n_out
+    if len(coords) < 3:
+        raise RuntimeError("buffered loop too small")
+    d = np.sqrt(((coords[(np.arange(len(coords)) + 1) % len(coords)] - coords) ** 2).sum(axis=1))
+    s = np.concatenate([[0.0], np.cumsum(d)])
+    s /= s[-1]
+    si = np.linspace(0.0, 1.0, n_out, endpoint=False)
+    # Close for interp
+    coords_c = np.vstack([coords, coords[0]])
+    yi = np.interp(si, s, coords_c[:, 0])
+    zi = np.interp(si, s, coords_c[:, 1])
+    return np.column_stack([yi, zi])
+
+
+def build_brace_from_loops(loops_xyz: list[tuple[float, np.ndarray]]):
+    faces = [_sketch_at_x(loop, x) for x, loop in loops_xyz]
+    with BuildPart() as bp:
+        loft(faces)
+    solid = bp.part
+    if solid is None or solid.volume < 1.0:
+        raise RuntimeError("brace loft failed or empty")
+    return solid
+
+
+def build_brace():
+    sections = _load_sections()
+    loops = [(float(s["x_mm"]), np.asarray(s["loop_yz"], dtype=float)) for s in sections]
+    solid = build_brace_from_loops(loops)
+    return solid, sections, loops
+
+
+def _export_mesh(part, path: Path) -> trimesh.Trimesh:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    export_stl(part, str(path))
+    return trimesh.load(path, force="mesh")
+
+
+def deviation_vs_obj(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
+    """OBJ samples → distance to CAD. Gate on underside (mating face) mean ≤ 1.5 mm."""
+    if not OBJ.exists():
+        return {"pass": False, "reason": "missing OBJ"}
+    env = json.loads(ENV.read_text())
+    ax = np.array(env["axle_in_scan_mm"], dtype=float)
+    raw = trimesh.load(OBJ, force="mesh")
+    v = np.asarray(raw.vertices) * 1000.0
+    p = np.column_stack([v[:, 0] - ax[0], v[:, 2] - ax[2], v[:, 1] - ax[1]])
+
+    under = np.zeros(len(p), dtype=bool)
+    band = np.zeros(len(p), dtype=bool)
+    for s in sections:
+        x0 = float(s["x_mm"])
+        if abs(x0) > X_TRIM + 2:
+            continue
+        y_cen = float(s["y_center"])
+        z_bot = float(s["z_bottom"])
+        half = 0.5 * (float(s["y_fwd"]) - float(s["y_aft"])) + 1.2
+        near = (np.abs(p[:, 0] - x0) < 2.2) & (np.abs(p[:, 1] - y_cen) < half)
+        under |= near & (p[:, 2] >= z_bot - 1.0) & (p[:, 2] <= z_bot + 2.5)
+        band |= near & (p[:, 2] >= z_bot - 1.0) & (p[:, 2] <= z_bot + SCAN_VISIBLE_H)
+
+    def _stats(cloud: np.ndarray) -> dict:
+        if len(cloud) < 15:
+            return {"n": int(len(cloud)), "mean_err_mm": None, "pass": False}
+        rng = np.random.default_rng(0)
+        if len(cloud) > 600:
+            cloud = cloud[rng.choice(len(cloud), 600, replace=False)]
+        _c, dist, _t = trimesh.proximity.ProximityQuery(brace_mesh).on_surface(cloud)
+        dist = np.abs(np.asarray(dist, dtype=float))
+        mean = float(dist.mean())
+        return {
+            "n": int(len(cloud)),
+            "mean_err_mm": round(mean, 3),
+            "p50_err_mm": round(float(np.percentile(dist, 50)), 3),
+            "p90_err_mm": round(float(np.percentile(dist, 90)), 3),
+            "max_err_mm": round(float(dist.max()), 3),
+        }
+
+    u = _stats(p[under])
+    b = _stats(p[band])
+    # Primary gate: underside mating face
+    gate = 1.5
+    u_mean = u.get("mean_err_mm")
+    passed = u_mean is not None and u_mean <= gate
+    return {
+        "gate_mean_mm": gate,
+        "gate_band": "underside",
+        "underside": u,
+        "scan_visible_band": b,
+        "mean_err_mm": u_mean,
+        "p50_err_mm": u.get("p50_err_mm"),
+        "p90_err_mm": u.get("p90_err_mm"),
+        "pass": bool(passed),
+    }
+
+
+def build_glove(loops: list[tuple[float, np.ndarray]], brace):
+    """Shell around brace with top cut open (C-wrap from underside)."""
+    trimmed = [(x, lp) for x, lp in loops if abs(x) <= X_TRIM + 0.05]
+    if len(trimmed) < 3:
+        raise RuntimeError("not enough stations inside X_TRIM for glove loft")
+
+    try:
+        outer_loops = [(x, _expand_loop(lp, SOCK_GAP + SOCK_WALL)) for x, lp in trimmed]
+        inner_loops = [(x, _expand_loop(lp, SOCK_GAP)) for x, lp in trimmed]
+        outer = build_brace_from_loops(outer_loops)
+        inner = build_brace_from_loops(inner_loops)
+        method = "shapely_buffer_organic"
+    except Exception as e:
+        print(f"  organic glove loft failed ({e}); falling back to section rects")
+        sections = _load_sections()
+        brace_h = 23.0  # EST
+        brace_t = 10.0  # EST
+
+        def _rect(y_cen, z_bot, extra, n=24):
+            half = brace_t / 2 + extra
+            h = brace_h + 2 * extra
+            ya, yb = y_cen - half, y_cen + half
+            zb, zt = z_bot - extra, z_bot - extra + h
+            pts = []
+            for t in np.linspace(0, 1, n // 4, endpoint=False):
+                pts.append((ya + (yb - ya) * t, zb))
+            for t in np.linspace(0, 1, n // 4, endpoint=False):
+                pts.append((yb, zb + (zt - zb) * t))
+            for t in np.linspace(0, 1, n // 4, endpoint=False):
+                pts.append((yb - (yb - ya) * t, zt))
+            for t in np.linspace(0, 1, n // 4, endpoint=False):
+                pts.append((ya, zt - (zt - zb) * t))
+            return np.asarray(pts)
+
+        outer_loops = []
+        inner_loops = []
+        for s in sections:
+            x = float(s["x_mm"])
+            if abs(x) > X_TRIM + 0.05:
+                continue
+            outer_loops.append((x, _rect(s["y_center"], s["z_bottom"], SOCK_GAP + SOCK_WALL)))
+            inner_loops.append((x, _rect(s["y_center"], s["z_bottom"], SOCK_GAP)))
+        outer = build_brace_from_loops(outer_loops)
+        inner = build_brace_from_loops(inner_loops)
+        method = "section_rect_fallback"
+
+    glove = outer - inner
+    bb = brace.bounding_box()
+    z_cut = bb.min.Z + OPEN_TOP_FRAC * (bb.max.Z - bb.min.Z)
+    cen = bb.center() if callable(bb.center) else bb.center
+    cut = Box(bb.size.X + 40, bb.size.Y + 40, 60)
+    cut = cut.locate(Location((cen.X, cen.Y, z_cut + 30)))
+    glove = glove - cut
+    solids = list(glove.solids())
+    if not solids:
+        raise RuntimeError("glove boolean empty after top cut")
+    if len(solids) > 1:
+        glove = max(solids, key=lambda s: s.volume)
+    return glove, z_cut, method
+
+
+def glove_sanity(
+    glove_mesh: trimesh.Trimesh,
+    brace_mesh: trimesh.Trimesh,
+    z_cut: float,
+    glove_brep_volume: float,
+) -> dict:
+    # Manifold: prefer B-rep volume > 0 + STL open-edge count (is_watertight flaky on open C)
+    try:
+        open_idx = trimesh.grouping.group_rows(glove_mesh.edges_sorted, require_count=1)
+        open_edges = int(len(open_idx))
+    except Exception:
+        open_edges = -1
+    gbb = glove_mesh.bounds
+    bbb = brace_mesh.bounds
+    open_top = bool(gbb[1, 2] < bbb[1, 2] - 1.0)
+
+    rng = np.random.default_rng(1)
+    bverts = np.asarray(brace_mesh.vertices)
+    under = bverts[bverts[:, 2] < np.percentile(bverts[:, 2], 20)]
+    if len(under) > 200:
+        under = under[rng.choice(len(under), 200, replace=False)]
+    _c, d, _t = trimesh.proximity.ProximityQuery(glove_mesh).on_surface(under)
+    d = np.abs(np.asarray(d, dtype=float))
+    gap_ok = bool(SOCK_GAP - 0.3 <= float(np.percentile(d, 50)) <= SOCK_GAP + SOCK_WALL + 0.5)
+    return {
+        "brep_volume_mm3": round(float(glove_brep_volume), 1),
+        "open_edges": open_edges,
+        "open_top": open_top,
+        "z_cut": round(float(z_cut), 3),
+        "glove_bbox_mm": {
+            "min": gbb[0].round(2).tolist(),
+            "max": gbb[1].round(2).tolist(),
+        },
+        "underside_to_glove_mean_mm": round(float(d.mean()), 3),
+        "underside_to_glove_p50_mm": round(float(np.percentile(d, 50)), 3),
+        "SOCK_GAP": SOCK_GAP,
+        "SOCK_WALL": SOCK_WALL,
+        "pass": bool(
+            glove_brep_volume > 100
+            and open_edges == 0
+            and open_top
+            and gap_ok
+        ),
+    }
+
+
+def main() -> None:
+    print(f"building brace ref {VERSION} …")
+    brace, sections, loops = build_brace()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    tag = VERSION.replace(".", "_")
+    brace_stl = OUT_DIR / f"brace_ref_{tag}.stl"
+    brace_step = OUT_DIR / f"brace_ref_{tag}.step"
+    export_step(brace, str(REF_STEP))
+    export_step(brace, str(brace_step))
+    brace_mesh = _export_mesh(brace, brace_stl)
+    bb = brace.bounding_box()
+    print(
+        f"  brace volume={brace.volume:.1f} mm³  "
+        f"bbox=({bb.size.X:.1f},{bb.size.Y:.1f},{bb.size.Z:.1f})  "
+        f"→ {brace_stl.name} + {REF_STEP.name}"
+    )
+
+    dev = deviation_vs_obj(brace_mesh, sections)
+    print(
+        f"  deviation mean={dev.get('mean_err_mm')} "
+        f"p90={dev.get('p90_err_mm')} pass={dev.get('pass')}"
+    )
+    if not dev.get("pass"):
+        print("  WARNING: brace deviation gate FAILED — glove still exported for review")
+
+    print("building open-top wrap glove …")
+    glove, z_cut, method = build_glove(loops, brace)
+    glove_stl = OUT_DIR / f"brace_glove_{tag}.stl"
+    glove_step = OUT_DIR / f"brace_glove_{tag}.step"
+    export_step(glove, str(glove_step))
+    glove_mesh = _export_mesh(glove, glove_stl)
+    sanity = glove_sanity(glove_mesh, brace_mesh, z_cut, float(glove.volume))
+    print(
+        f"  glove method={method} volume={glove.volume:.1f} mm³  "
+        f"open_top={sanity['open_top']} open_edges={sanity['open_edges']} → {glove_stl.name}"
+    )
+
+    report = {
+        "version": VERSION,
+        "brace": {
+            "stl": str(brace_stl.relative_to(ROOT)),
+            "step": str(brace_step.relative_to(ROOT)),
+            "interface_step": str(REF_STEP.relative_to(ROOT)),
+            "volume_mm3": round(float(brace.volume), 1),
+            "bbox_mm": {
+                "min": [round(float(c), 2) for c in bb.min],
+                "max": [round(float(c), 2) for c in bb.max],
+            },
+        },
+        "deviation": dev,
+        "glove": {
+            "stl": str(glove_stl.relative_to(ROOT)),
+            "step": str(glove_step.relative_to(ROOT)),
+            "volume_mm3": round(float(glove.volume), 1),
+            "method": method,
+            "params": {
+                "SOCK_GAP": SOCK_GAP,
+                "SOCK_WALL": SOCK_WALL,
+                "OPEN_TOP_FRAC": OPEN_TOP_FRAC,
+                "X_TRIM": X_TRIM,
+            },
+            "sanity": sanity,
+        },
+        "status": "PASS" if dev.get("pass") and sanity.get("pass") else "FAIL",
+    }
+    FIT.parent.mkdir(parents=True, exist_ok=True)
+    FIT.write_text(json.dumps(report, indent=2, default=float))
+    print(f"wrote {FIT}  status={report['status']}")
+
+
+if __name__ == "__main__":
+    main()

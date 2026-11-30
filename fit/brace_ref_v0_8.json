@@ -1,0 +1,79 @@
+{
+  "version": "v0.8",
+  "brace": {
+    "stl": "out/brace_ref_v0_8.stl",
+    "step": "out/brace_ref_v0_8.step",
+    "interface_step": "ref/interface_brace.step",
+    "volume_mm3": 16573.4,
+    "bbox_mm": {
+      "min": [
+        -32.0,
+        -14.51,
+        333.27
+      ],
+      "max": [
+        32.0,
+        12.01,
+        358.89
+      ]
+    }
+  },
+  "deviation": {
+    "gate_mean_mm": 1.5,
+    "gate_band": "underside",
+    "underside": {
+      "n": 52,
+      "mean_err_mm": 0.797,
+      "p50_err_mm": 0.626,
+      "p90_err_mm": 1.693,
+      "max_err_mm": 3.003
+    },
+    "scan_visible_band": {
+      "n": 153,
+      "mean_err_mm": 1.53,
+      "p50_err_mm": 1.091,
+      "p90_err_mm": 4.051,
+      "max_err_mm": 5.998
+    },
+    "mean_err_mm": 0.797,
+    "p50_err_mm": 0.626,
+    "p90_err_mm": 1.693,
+    "pass": true
+  },
+  "glove": {
+    "stl": "out/brace_glove_v0_8.stl",
+    "step": "out/brace_glove_v0_8.step",
+    "volume_mm3": 4343.0,
+    "method": "shapely_buffer_organic",
+    "params": {
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "OPEN_TOP_FRAC": 0.55,
+      "X_TRIM": 30.0
+    },
+    "sanity": {
+      "brep_volume_mm3": 4343.0,
+      "open_edges": 0,
+      "open_top": true,
+      "z_cut": 347.358,
+      "glove_bbox_mm": {
+        "min": [
+          -25.6,
+          -18.73,
+          329.64
+        ],
+        "max": [
+          25.6,
+          15.01,
+          347.4
+        ]
+      },
+      "underside_to_glove_mean_mm": 2.771,
+      "underside_to_glove_p50_mm": 1.515,
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "pass": true
+    }
+  },
+  "status": "PASS"
+}

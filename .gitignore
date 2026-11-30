@@ -20,6 +20,7 @@ joints/work/*.stl
 !inputs/scan/scan_mm.stl
 !ref/scan_clean.stl
 !out/guard_*.stl
+!out/brace_*.stl
 !joints/out/coupon_*.stl
 *.obj
 !inputs/scan/kiri_raw/3DModel.obj
@@ -29,6 +30,8 @@ joints/work/*.stl
 !print/**/sliced.3mf
 *.step
 !out/guard_*.step
+!out/brace_*.step
+!ref/interface_brace.step
 !joints/out/coupon_*.step
 *.stp
 *.ply
