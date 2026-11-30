@@ -27,8 +27,8 @@ Style refs: `inputs/photos/sicomtb_product.png`, `inputs/photos/sicomtb_on_bike.
 |------|------:|-------|
 | `longest_edge` / linkage span | **78 mm** | James — used for KIRI Measure & Rescale (distance between two linkage areas) |
 | `scale_check_edge` / `tyre_width` | **~68 mm** | Outside knob-to-knob; James: scan correct (G2 PASS) |
-| `brace_height` | ~23 mm | **EST** — tall (brace underside → top), “about” |
-| `brace_thickness` | ~10 mm | **EST** — fore-aft at tie path, “about” |
+| `brace_height` | ~16 mm SCAN | Visible tyre→top at mid (v1.2); not forced to 20 |
+| `brace_thickness` / `U_CHANNEL_WIDTH` | **20 mm** | James — gap between parallel U faces (fore–aft Y) |
 | `brace_to_tyre` | ~33 mm SCAN | Starting gap underside→crown; still maximize under strength |
 
 ## Scan needed
@@ -39,7 +39,7 @@ James: scan should already be dimensioned correctly; G2 still runs a right-angle
 
 ## Open questions / EST
 
-- `brace_height` ~23, `brace_thickness` ~10 — **EST** until calipered.
+- Soft stay flare ΔY ≈ 3 mm (ends ~23 mm Y) — EST, keep ≤24 mm without more scan.
 - Exact aft length: target **~240 mm** or max that fits one bed piece after curve/orientation.
 - Tyre clearance: **maximize** with SF ≥ 3; SCAN brace→tyre ≈ **33 mm** is the starting budget.
 
@@ -75,3 +75,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 - 2026-11-30 **v0.9 brace smooth-C + stay flares PASS**: Blender denoise brace band; stadium C (no hull); end flare ΔY=8 mm; underside mean 1.38 mm; open-top glove. Onshape 0.
 - 2026-11-30 **v1.0 deep-wrap glove PASS**: OPEN_TOP_FRAC 0.88 (lips over top shoulders, slit open); underside p50 gap 0.6; same smooth-C + flares. Onshape 0.
 - 2026-11-30 **v1.1 scan-matched brace negative PASS**: mid-scan template + 20 mm face; shape mean 1.90; underside 1.10; soft flare ΔY=3; full negative + slit `out/brace_negative_v1_1.stl`. Onshape 0.
+- 2026-11-30 **v1.2 U-channel 20 mm Y PASS**: corrected — James’s 20 mm is gap between parallel aft/fwd walls (not Z wrap). Mid Y=20.0; underside 1.32; Z≈15.9 SCAN; soft flare ΔY=3; `out/brace_negative_v1_2.stl`. Onshape 0.

@@ -1,19 +1,27 @@
 # amflow_pr_rear_mudguard
 
-## Current revision — v1.1 (scan-matched negative)
+## Current revision — v1.2 (U-channel 20 mm between parallel faces)
 
-Brace mould follows a mid-span scan hull template (not a generic stadium), tyre-face
-channel depth **20 mm** (James), soft stay flares. Print the **negative** and bend
-72D TPU onto the brace to check fit.
+James’s **20 mm** is the fore–aft gap between the two parallel U walls (min-Y /
+max-Y), not Z wrap depth. Tyre-side face = min-Z. Z height from scan (~16 mm mid).
+Soft stay flares; bend-on negative with narrow top slit.
 
 ```bash
 .venv/bin/python model/extract_brace_solid.py
 .venv/bin/python model/brace_ref.py
-# → out/brace_negative_v1_1.stl
+# → out/brace_negative_v1_2.stl   (print this, 72D TPU)
+# fit/brace_ref_v1_2.json
 ```
 
+Gates (PASS): mid Y-span = 20.0 mm; underside mean ≤ 2.0; open-top slit.
 
-## Current revision — v1.0 (deep wrap over top shoulders)
+
+## Previous — v1.1 (scan-matched negative)
+
+Mis-mapped James’s 20 mm onto Z wrap height; mid Y was only ~10.7 mm.
+
+
+## Previous — v1.0 (deep wrap over top shoulders)
 
 Same smooth-C brace + stay flares as v0.9. Glove now wraps the tyre-side fully
 and continues slightly over the top (`OPEN_TOP_FRAC=0.88`), leaving a narrow

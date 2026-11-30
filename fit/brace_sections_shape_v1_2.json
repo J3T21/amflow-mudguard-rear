@@ -1,0 +1,10 @@
+{
+  "U_CHANNEL_WIDTH": 20.0,
+  "mid_y_span_mm": 20.0,
+  "mid_height_mm": 15.858,
+  "underside_vs_scan_mean_mm": 0.48,
+  "gate_y_span_tol": 0.3,
+  "gate_underside_mean_max": 2.0,
+  "y_mid": 3.75,
+  "pass": true
+}

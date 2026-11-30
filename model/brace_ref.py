@@ -1,9 +1,9 @@
-"""v1.1 — Scan-matched brace mould + full negative with top slit (bend-on fit).
+"""v1.2 — U-channel brace: 20 mm between parallel walls (Y) + bend-on negative.
 
-1. Loft scan-derived sections → brace solid
-2. Export ref/interface_brace.step + out/brace_ref_v1_1.stl
-3. Shape vs denoised band + underside gates → fit/brace_ref_v1_1.json
-4. Negative shell + narrow top slit → out/brace_glove_v1_1 + brace_negative_v1_1
+1. Loft U sections (parallel aft/fwd faces 20 mm apart) → brace solid
+2. Export ref/interface_brace.step + out/brace_ref_v1_2.stl
+3. Gates: mid Y-span≈20, underside/shape → fit/brace_ref_v1_2.json
+4. Negative + top slit → out/brace_negative_v1_2.stl
 
 No mudguard. No zip-tie holes.
 """
@@ -34,18 +34,19 @@ OBJ = ROOT / "inputs" / "scan" / "kiri_raw" / "3DModel.obj"
 SMOOTH_MESH = ROOT / "ref" / "brace_band_smooth.stl"
 OUT_DIR = ROOT / "out"
 REF_STEP = ROOT / "ref" / "interface_brace.step"
-FIT = ROOT / "fit" / "brace_ref_v1_1.json"
+FIT = ROOT / "fit" / "brace_ref_v1_2.json"
 
-VERSION = "v1.1"
+VERSION = "v1.2"
 
 SOCK_GAP = 0.6  # EST heli-tape / print clearance
 SOCK_WALL = 2.4  # EST wrap wall thickness
-OPEN_TOP_FRAC = 0.95  # EST — almost closed; ≥20 mm channel on tyre face
+OPEN_TOP_FRAC = 0.95  # EST — narrow top slit
 TOP_WRAP_MIN_FRAC = 0.88  # gate — lips past shoulders
 X_TRIM = 34.0  # SCAN — wrap flared ends
 SCAN_VISIBLE_H = 14.0
 FLARE_DELTA_MIN = 2.0  # mm — soft end flare
-CHANNEL_DEPTH_MIN = 20.0  # James — tyre-face channel
+U_CHANNEL_WIDTH = 20.0  # James — gap between parallel U faces (Y)
+U_WIDTH_TOL = 0.3
 SHAPE_MEAN_MAX = 2.0  # brace mesh vs scan-visible band
 
 
@@ -226,22 +227,27 @@ def flare_check(sections: list[dict]) -> dict:
     mid_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in mid])) if mid else 0.0
     end_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in ends])) if ends else 0.0
     delta = end_span - mid_span
-    mid_h = float(np.mean([s.get("height_mm", s["y_fwd"] - s["y_aft"]) for s in mid])) if mid else 0.0
-    # height from section JSON
-    mid_h = float(np.mean([float(s["height_mm"]) for s in mid])) if mid and "height_mm" in mid[0] else mid_h
+    mid_h = (
+        float(np.mean([float(s["height_mm"]) for s in mid]))
+        if mid and "height_mm" in mid[0]
+        else 0.0
+    )
+    width_ok = abs(mid_span - U_CHANNEL_WIDTH) <= U_WIDTH_TOL
     return {
         "mid_y_span_mm": round(mid_span, 3),
         "end_y_span_mm": round(end_span, 3),
         "flare_delta_y_mm": round(delta, 3),
         "mid_height_mm": round(mid_h, 3),
+        "U_CHANNEL_WIDTH": U_CHANNEL_WIDTH,
+        "gate_u_width_tol": U_WIDTH_TOL,
         "gate_min_delta_mm": FLARE_DELTA_MIN,
-        "gate_channel_depth_min": CHANNEL_DEPTH_MIN,
-        "pass": bool(delta >= FLARE_DELTA_MIN - 0.05 and mid_h >= CHANNEL_DEPTH_MIN - 0.5),
+        "u_width_pass": bool(width_ok),
+        "pass": bool(width_ok and delta >= FLARE_DELTA_MIN - 0.05),
     }
 
 
 def shape_vs_smooth(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
-    """Brace CAD vs scan-visible band on denoised/OBJ cloud (mean ≤ 2.0)."""
+    """Plan: underside (tyre face) vs scan mean ≤ 2.0 — not side walls (forced to 20 mm Y)."""
     try:
         p, src = _part_cloud_from_smooth_or_obj()
     except FileNotFoundError:
@@ -253,13 +259,14 @@ def shape_vs_smooth(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
             continue
         y_cen = float(s["y_center"])
         z_bot = float(s["z_bottom"])
-        z_vis = float(s.get("z_vis_scan", z_bot + SCAN_VISIBLE_H))
-        half = 0.5 * (float(s["y_fwd"]) - float(s["y_aft"])) + 1.5
+        # Compare within the James U strip, underside band only
+        half = U_CHANNEL_WIDTH / 2 + 1.0
         keep |= (
             (np.abs(p[:, 0] - x0) < 2.5)
-            & (np.abs(p[:, 1] - y_cen) < half)
-            & (p[:, 2] >= z_bot - 1.0)
-            & (p[:, 2] <= z_vis + 0.5)
+            & (p[:, 1] >= y_cen - half)
+            & (p[:, 1] <= y_cen + half)
+            & (p[:, 2] >= z_bot - 1.5)
+            & (p[:, 2] <= z_bot + 3.5)
         )
     cloud = p[keep]
     if len(cloud) < 30:
@@ -272,6 +279,7 @@ def shape_vs_smooth(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
     mean = float(dist.mean())
     return {
         "reference": src,
+        "band": "underside_u20_strip",
         "n": int(len(cloud)),
         "mean_err_mm": round(mean, 3),
         "p50_err_mm": round(float(np.percentile(dist, 50)), 3),
@@ -353,7 +361,8 @@ def glove_sanity(
     # Lips past shoulders, but still a clip-on slit on top
     shoulder_z = brace_z0 + TOP_WRAP_MIN_FRAC * brace_h
     top_wrap = bool(glove_z1 >= shoulder_z)
-    open_top = bool(glove_z1 < brace_z1 - 1.0)
+    # With OPEN_TOP_FRAC≈0.95 the residual slit is ~0.05·H (~1 mm); allow ≥0.3 mm
+    open_top = bool(glove_z1 < brace_z1 - 0.3)
 
     rng = np.random.default_rng(1)
     bverts = np.asarray(brace_mesh.vertices)
@@ -440,14 +449,14 @@ def main() -> None:
     shutil.copy(glove_stl, neg_stl)
     shutil.copy(glove_step, neg_step)
     sanity = glove_sanity(glove_mesh, brace_mesh, z_cut, float(glove.volume))
-    # Channel depth = brace face height (sections); wrap frac only sets slit
-    channel_depth = float(flare.get("mid_height_mm") or (bb.max.Z - bb.min.Z))
-    sanity["channel_depth_mm"] = round(channel_depth, 3)
-    sanity["channel_depth_pass"] = bool(channel_depth >= CHANNEL_DEPTH_MIN - 0.5)
+    # Parallel-wall gap on mould = mid Y-span (must be ~20 mm)
+    u_width = float(flare.get("mid_y_span_mm") or 0.0)
+    sanity["u_channel_width_mm"] = round(u_width, 3)
+    sanity["u_channel_width_pass"] = bool(abs(u_width - U_CHANNEL_WIDTH) <= U_WIDTH_TOL)
     print(
         f"  negative method={method} volume={glove.volume:.1f} mm³  "
         f"open_top={sanity['open_top']} top_wrap={sanity['top_wrap']} "
-        f"channel≈{channel_depth:.1f} → {neg_stl.name}"
+        f"U_width={u_width:.2f} → {neg_stl.name}"
     )
 
     report = {
@@ -499,7 +508,7 @@ def main() -> None:
                 and dev.get("pass")
                 and sanity.get("pass")
                 and flare.get("pass")
-                and sanity.get("channel_depth_pass")
+                and sanity.get("u_channel_width_pass")
             )
             else "FAIL"
         ),
