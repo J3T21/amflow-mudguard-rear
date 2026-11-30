@@ -1,11 +1,10 @@
-"""Extract closed Y–Z brace cross-sections from KIRI OBJ → brace_sections.json.
+"""Extract smooth C-profile brace sections (v0.9) from denoised brace band.
 
-Pipeline:
-  OBJ (m) ×1000 → part frame → crop brace band → per-X closed loops.
-Loops are scan-shaped, then scaled to caliper BRACE_HEIGHT / BRACE_THICKNESS
-while pinning the tyre-facing underside. L/R symmetrized.
+- Underside midline from ref/brace_band_smooth.stl (fallback: brace_glove.json)
+- ONE smooth stadium/C outline (caliper H×T) — no per-station hull fitting
+- End flares toward seatstays for anti-twist stability
 
-Output is reference only — printable glove is built in model/brace_ref.py.
+Output: ref/sections/brace_sections.json (reference for model/brace_ref.py)
 """
 from __future__ import annotations
 
@@ -14,254 +13,189 @@ from pathlib import Path
 
 import numpy as np
 import trimesh
-from scipy.interpolate import splprep, splev
-from scipy.spatial import ConvexHull
+from scipy.interpolate import UnivariateSpline
 
 ROOT = Path(__file__).resolve().parents[1]
-OBJ = ROOT / "inputs" / "scan" / "kiri_raw" / "3DModel.obj"
-ENV = ROOT / "ref" / "sections" / "molded_envelope.json"
+SMOOTH_MESH = ROOT / "ref" / "brace_band_smooth.stl"
 GLOVE = ROOT / "ref" / "sections" / "brace_glove.json"
 OUT = ROOT / "ref" / "sections" / "brace_sections.json"
 OUT_STL = ROOT / "ref" / "sections" / "brace_sections_preview.stl"
 
-# Calipers (EST until James re-measures) — constrain loop size
-BRACE_HEIGHT = 23.0  # EST calipers.yaml brace_height — underside → top
-BRACE_THICKNESS = 10.0  # EST calipers.yaml brace_thickness — fore-aft
-N_STATIONS = 11
+# Calipers (EST until James re-measures)
+BRACE_HEIGHT = 23.0  # EST calipers.yaml — underside → top
+BRACE_THICKNESS = 10.0  # EST calipers.yaml — fore-aft
+
+# Stations / flares
 N_LOOP = 48
-X_SPAN = 32.0  # mm either side of centreline
+FLARE_START_X = 22.0  # EST — begin flare toward stays
+FLARE_END_X = 34.0  # SCAN — half brace_width_across_stays ≈ 34
+FLARE_EXTRA_Y = 4.0  # EST — cheek outward (fore-aft) at ends
+FLARE_EXTRA_Z = 2.0  # EST — slight vertical growth at junction
+# Mid stations + flare stations
+X_STATIONS = list(np.round(np.linspace(-FLARE_END_X, FLARE_END_X, 13), 6))
 
 
-def _part_frame(verts_mm: np.ndarray, ax: np.ndarray) -> np.ndarray:
-    # part_X=scan_X-ax; part_Y=scan_Z-az; part_Z=scan_Y-ay
-    return np.column_stack(
-        [verts_mm[:, 0] - ax[0], verts_mm[:, 2] - ax[2], verts_mm[:, 1] - ax[1]]
-    )
+def _smoothstep(t: float) -> float:
+    t = float(np.clip(t, 0.0, 1.0))
+    return t * t * (3.0 - 2.0 * t)
 
 
-def _underside_at_x(glove: np.ndarray, x0: float, half: float = 2.2) -> np.ndarray:
-    m = np.abs(glove[:, 0] - x0) < half
-    return glove[m][:, 1:3]  # Y,Z
+def _flare_amount(x: float) -> float:
+    """0 at |x|<=FLARE_START, 1 at |x|>=FLARE_END."""
+    ax = abs(x)
+    if ax <= FLARE_START_X:
+        return 0.0
+    if ax >= FLARE_END_X:
+        return 1.0
+    return _smoothstep((ax - FLARE_START_X) / (FLARE_END_X - FLARE_START_X))
 
 
-def _scan_cloud_at_x(cloud: np.ndarray, x0: float, half: float = 2.8) -> np.ndarray:
-    m = (
-        (np.abs(cloud[:, 0] - x0) < half)
-        & (cloud[:, 1] > -18)
-        & (cloud[:, 1] < 22)
-        & (cloud[:, 2] > 328)
-        & (cloud[:, 2] < 365)
-    )
-    return cloud[m][:, 1:3]
+def _load_denoised_cloud() -> np.ndarray:
+    """Return Nx3 points in part frame from smoothed brace band."""
+    if SMOOTH_MESH.exists() and SMOOTH_MESH.stat().st_size > 2000:
+        mesh = trimesh.load(SMOOTH_MESH, force="mesh")
+        return np.asarray(mesh.vertices, dtype=float)
+    if GLOVE.exists():
+        return np.asarray(json.loads(GLOVE.read_text())["surface_xyz"], dtype=float)
+    raise SystemExit("missing ref/brace_band_smooth.stl and brace_glove.json")
 
 
-def _anchor_from_underside(uz: np.ndarray) -> tuple[float, float, float, float]:
-    """Return y_aft, y_fwd, z_bottom, y_center from underside samples."""
-    if len(uz) < 3:
-        return -5.0, 5.0, 335.0, 0.0
-    z_bottom = float(np.percentile(uz[:, 1], 15))
-    near = uz[uz[:, 1] <= z_bottom + 2.0]
-    if len(near) < 2:
-        near = uz
-    y_aft = float(np.percentile(near[:, 0], 10))
-    y_fwd = float(np.percentile(near[:, 0], 90))
-    # Prefer caliper thickness; keep scan centre
-    y_cen = 0.5 * (y_aft + y_fwd)
-    half_t = BRACE_THICKNESS / 2.0
-    return y_cen - half_t, y_cen + half_t, z_bottom, y_cen
-
-
-def _hull_loop(yz: np.ndarray) -> np.ndarray | None:
-    if len(yz) < 8:
-        return None
-    # Drop far outliers
-    med = np.median(yz, axis=0)
-    d = np.linalg.norm(yz - med, axis=1)
-    keep = d <= (np.percentile(d, 80) + 3.0)
-    yz = yz[keep]
-    if len(yz) < 8:
-        return None
+def _fit_underside_splines(cloud: np.ndarray):
+    """Fit smooth z_bot(x), y_cen(x) from min-Z underside, L/R symmetrized."""
+    # Bin by X, take low-Z samples as underside
+    xs_bins = np.linspace(-FLARE_END_X - 2, FLARE_END_X + 2, 25)
+    xs, zbs, ycs = [], [], []
+    for i in range(len(xs_bins) - 1):
+        x0 = 0.5 * (xs_bins[i] + xs_bins[i + 1])
+        m = (cloud[:, 0] >= xs_bins[i]) & (cloud[:, 0] < xs_bins[i + 1])
+        if m.sum() < 4:
+            continue
+        sl = cloud[m]
+        z_lo = float(np.percentile(sl[:, 2], 20))
+        under = sl[sl[:, 2] <= z_lo + 2.5]
+        if len(under) < 2:
+            under = sl
+        xs.append(x0)
+        zbs.append(float(np.median(under[:, 2])))
+        ycs.append(float(np.median(under[:, 1])))
+    xs = np.asarray(xs)
+    zbs = np.asarray(zbs)
+    ycs = np.asarray(ycs)
+    # L/R symmetrize by averaging f(x) with f(-x)
+    z_sym = []
+    y_sym = []
+    for x, zb, yc in zip(xs, zbs, ycs):
+        # nearest opposite
+        j = int(np.argmin(np.abs(xs + x)))
+        z_sym.append(0.5 * (zb + zbs[j]))
+        y_sym.append(0.5 * (yc + ycs[j]))
+    z_sym = np.asarray(z_sym)
+    y_sym = np.asarray(y_sym)
+    # Low-order / spline (smooth — avoid overfitting)
+    order = min(3, max(1, len(xs) // 4))
+    # Prefer UnivariateSpline with modest smoothing factor
+    s_z = max(len(xs) * 0.5, 1.0)
+    s_y = max(len(xs) * 1.0, 1.0)
     try:
-        hull = ConvexHull(yz)
+        spl_z = UnivariateSpline(xs, z_sym, k=order, s=s_z)
+        spl_y = UnivariateSpline(xs, y_sym, k=order, s=s_y)
     except Exception:
-        return None
-    loop = yz[hull.vertices]
-    # Ensure CCW
-    c = loop.mean(axis=0)
-    ang = np.arctan2(loop[:, 1] - c[1], loop[:, 0] - c[0])
-    loop = loop[np.argsort(ang)]
-    return loop
+        coef_z = np.polyfit(xs, z_sym, min(2, len(xs) - 1))
+        coef_y = np.polyfit(xs, y_sym, min(2, len(xs) - 1))
+        spl_z = lambda x: np.polyval(coef_z, x)  # noqa: E731
+        spl_y = lambda x: np.polyval(coef_y, x)  # noqa: E731
+    return spl_z, spl_y, float(np.median(z_sym)), float(np.median(y_sym))
 
 
-def _rounded_rect_loop(y_aft: float, y_fwd: float, z_bot: float, height: float, n: int) -> np.ndarray:
-    """Closed rounded-rectangle in YZ, bottom at z_bot, top at z_bot+height."""
-    w = y_fwd - y_aft
-    h = height
-    r = min(2.5, 0.35 * min(w, h))
-    # Corner centres
-    corners = [
-        (y_aft + r, z_bot + r, np.pi, 1.5 * np.pi),  # bottom-aft
-        (y_fwd - r, z_bot + r, 1.5 * np.pi, 2.0 * np.pi),  # bottom-fwd
-        (y_fwd - r, z_bot + h - r, 0.0, 0.5 * np.pi),  # top-fwd
-        (y_aft + r, z_bot + h - r, 0.5 * np.pi, np.pi),  # top-aft
-    ]
+def _smooth_stadium_loop(
+    y_cen: float,
+    z_bot: float,
+    thickness: float,
+    height: float,
+    n: int = N_LOOP,
+) -> np.ndarray:
+    """Closed smooth stadium (racetrack) in YZ — continuous C-like curve.
+
+    Bottom semicircle + straight sides + top semicircle. Smooth, no hull noise.
+    """
+    half_t = thickness / 2.0
+    r = min(half_t, height / 2.0)  # end-cap radius
+    # Straight side length between caps
+    straight = max(height - 2.0 * r, 0.0)
+    # Parametrize by arc length around perimeter
+    # bottom semicircle (aft→fwd through bottom), right side up, top semicircle, left side down
+    n_cap = max(8, n // 4)
+    n_side = max(4, (n - 2 * n_cap) // 2)
     pts = []
-    per_corner = max(4, n // 4)
-    for cx, cz, a0, a1 in corners:
-        for a in np.linspace(a0, a1, per_corner, endpoint=False):
-            pts.append([cx + r * np.cos(a), cz + r * np.sin(a)])
+    # Bottom cap: center at (y_cen, z_bot+r), angles π → 2π (underside)
+    for a in np.linspace(np.pi, 2.0 * np.pi, n_cap, endpoint=False):
+        pts.append([y_cen + r * np.cos(a), z_bot + r + r * np.sin(a)])
+    # Fwd side up
+    y_fwd = y_cen + half_t
+    for t in np.linspace(0.0, 1.0, n_side, endpoint=False):
+        pts.append([y_fwd, z_bot + r + straight * t])
+    # Top cap: center (y_cen, z_bot+r+straight), angles 0 → π
+    z_top_c = z_bot + r + straight
+    for a in np.linspace(0.0, np.pi, n_cap, endpoint=False):
+        pts.append([y_cen + r * np.cos(a), z_top_c + r * np.sin(a)])
+    # Aft side down
+    y_aft = y_cen - half_t
+    for t in np.linspace(0.0, 1.0, n_side, endpoint=False):
+        pts.append([y_aft, z_bot + r + straight * (1.0 - t)])
     loop = np.asarray(pts, dtype=float)
-    # Resample to exactly n via arc-length
+    # Resample evenly
     return _resample_closed(loop, n)
 
 
 def _resample_closed(loop: np.ndarray, n: int) -> np.ndarray:
     if not np.allclose(loop[0], loop[-1]):
         loop = np.vstack([loop, loop[0]])
-    # Chord lengths
     d = np.sqrt(((loop[1:] - loop[:-1]) ** 2).sum(axis=1))
     s = np.concatenate([[0.0], np.cumsum(d)])
-    if s[-1] < 1e-6:
+    if s[-1] < 1e-9:
         return np.tile(loop[0], (n, 1))
     s /= s[-1]
-    # Periodic spline
-    x, y = loop[:-1, 0], loop[:-1, 1]
-    try:
-        tck, _ = splprep([x, y], s=0.5, per=True)
-        u = np.linspace(0.0, 1.0, n, endpoint=False)
-        yy, zz = splev(u, tck)
-        return np.column_stack([yy, zz])
-    except Exception:
-        si = np.linspace(0.0, 1.0, n, endpoint=False)
-        yi = np.interp(si, s, loop[:, 0])
-        zi = np.interp(si, s, loop[:, 1])
-        return np.column_stack([yi, zi])
-
-
-def _scale_to_calipers(loop: np.ndarray, y_aft: float, y_fwd: float, z_bot: float) -> np.ndarray:
-    """Scale hull loop to BRACE_THICKNESS × BRACE_HEIGHT, pin underside."""
-    y0, z0 = loop[:, 0], loop[:, 1]
-    # Current extents
-    y_min, y_max = float(y0.min()), float(y0.max())
-    z_min, z_max = float(z0.min()), float(z0.max())
-    cur_w = max(y_max - y_min, 1e-3)
-    cur_h = max(z_max - z_min, 1e-3)
-    target_w = BRACE_THICKNESS
-    target_h = BRACE_HEIGHT
-    y_cen = 0.5 * (y_aft + y_fwd)
-    # Scale about underside centre
-    ys = y_cen + (y0 - 0.5 * (y_min + y_max)) * (target_w / cur_w)
-    zs = z_bot + (z0 - z_min) * (target_h / cur_h)
-    return np.column_stack([ys, zs])
-
-
-def _blend_underside(loop: np.ndarray, underside: np.ndarray, z_bot: float) -> np.ndarray:
-    """Pin bottom vertices onto scan underside (tyre-facing mating face)."""
-    if len(underside) < 3:
-        return loop
-    out = loop.copy()
-    z_thr = z_bot + 0.25 * BRACE_HEIGHT
-    for i, (y, z) in enumerate(out):
-        if z > z_thr:
-            continue
-        j = int(np.argmin(np.abs(underside[:, 0] - y)))
-        uz = float(underside[j, 1])
-        if abs(uz - z_bot) < 5.0:
-            # Soft blend toward underside; weight higher nearer the bottom
-            w = 1.0 - max(0.0, (z - z_bot) / max(z_thr - z_bot, 1e-3))
-            out[i, 1] = (1 - w) * z + w * uz
-    return out
+    si = np.linspace(0.0, 1.0, n, endpoint=False)
+    yi = np.interp(si, s, loop[:, 0])
+    zi = np.interp(si, s, loop[:, 1])
+    return np.column_stack([yi, zi])
 
 
 def _order_from_bottom(loop: np.ndarray) -> np.ndarray:
-    i0 = int(np.argmin(loop[:, 1]))  # lowest Z
+    i0 = int(np.argmin(loop[:, 1]))
     return np.vstack([loop[i0:], loop[:i0]])
 
 
-def build_sections(cloud: np.ndarray, glove: np.ndarray) -> list[dict]:
-    xs = [round(float(x), 6) for x in np.linspace(-X_SPAN, X_SPAN, N_STATIONS)]
-    raw: dict[float, np.ndarray] = {}
-    meta: dict[float, dict] = {}
-    for x0 in xs:
-        underside = _underside_at_x(glove, x0)
-        y_aft, y_fwd, z_bot, y_cen = _anchor_from_underside(underside)
-        scan_yz = _scan_cloud_at_x(cloud, x0)
-        # Keep points near the expected brace box (reject stay/tyre junk)
-        if len(scan_yz):
-            box = (
-                (scan_yz[:, 0] > y_cen - BRACE_THICKNESS * 1.4)
-                & (scan_yz[:, 0] < y_cen + BRACE_THICKNESS * 1.4)
-                & (scan_yz[:, 1] > z_bot - 2.0)
-                & (scan_yz[:, 1] < z_bot + BRACE_HEIGHT + 6.0)
-            )
-            scan_yz = scan_yz[box]
-        # Prefer caliper rounded-rect pinned to scan underside (stable mating face).
-        # Optional hull only nudges side/top vertices slightly toward scan.
-        loop = _rounded_rect_loop(y_aft, y_fwd, z_bot, BRACE_HEIGHT, N_LOOP)
-        src = "rounded_rect_pinned"
-        hull = _hull_loop(scan_yz) if len(scan_yz) >= 8 else None
-        if hull is not None:
-            hull_s = _scale_to_calipers(hull, y_aft, y_fwd, z_bot)
-            # Blend upper 60% of loop toward hull; keep bottom pinned
-            z_thr = z_bot + 0.4 * BRACE_HEIGHT
-            for i, (y, z) in enumerate(loop):
-                if z < z_thr:
-                    continue
-                j = int(np.argmin(np.linalg.norm(hull_s - np.array([y, z]), axis=1)))
-                loop[i] = 0.7 * loop[i] + 0.3 * hull_s[j]
-            src = "rounded_rect_pinned+hull_nudge"
-        if len(underside):
-            loop = _blend_underside(loop, underside, z_bot)
-        loop = _resample_closed(loop, N_LOOP)
-        loop = _order_from_bottom(loop)
-        raw[x0] = loop
-        meta[x0] = {
-            "y_aft": y_aft,
-            "y_fwd": y_fwd,
-            "z_bottom": z_bot,
-            "y_center": y_cen,
-            "source": src,
-        }
-
-    # L/R symmetrize: average loop at +x with loop at -x (same index after bottom-order)
-    # Also smooth y_center across X (quadratic) so the bar doesn't snake with scan noise.
-    xs_arr = np.asarray(xs, dtype=float)
-    y_cens = np.array([meta[x]["y_center"] for x in xs], dtype=float)
-    z_bots = np.array([meta[x]["z_bottom"] for x in xs], dtype=float)
-    # Mid-span stations are cleaner; fit constant/quadratic on |X|<=20
-    mid = np.abs(xs_arr) <= 20.0
-    if mid.sum() >= 3:
-        coef = np.polyfit(xs_arr[mid], y_cens[mid], 2)
-        y_smooth = np.polyval(coef, xs_arr)
-    else:
-        y_smooth = np.full_like(xs_arr, float(np.median(y_cens)))
-    # Blend: keep some local signal
-    y_smooth = 0.65 * y_smooth + 0.35 * y_cens
-
+def build_sections(cloud: np.ndarray) -> list[dict]:
+    spl_z, spl_y, z_med, y_med = _fit_underside_splines(cloud)
     sections = []
-    for i, x0 in enumerate(xs):
-        xa = x0
-        xb = round(-x0, 6)
-        la, lb = raw[xa], raw[xb]
-        n = min(len(la), len(lb))
-        avg = 0.5 * (la[:n] + lb[:n])
-        # Re-center in Y onto smoothed centerline while keeping thickness
-        y_old = 0.5 * (avg[:, 0].min() + avg[:, 0].max())
-        avg = avg.copy()
-        avg[:, 0] = avg[:, 0] + (y_smooth[i] - y_old)
-        avg = _resample_closed(avg, N_LOOP)
-        avg = _order_from_bottom(avg)
-        y_aft = float(avg[:, 0].min())
-        y_fwd = float(avg[:, 0].max())
+    for x0 in X_STATIONS:
+        try:
+            z_bot = float(spl_z(x0))
+            y_cen = float(spl_y(x0))
+        except Exception:
+            z_bot, y_cen = z_med, y_med
+        # Clamp to sane band
+        z_bot = float(np.clip(z_bot, 330.0, 340.0))
+        y_cen = float(np.clip(y_cen, -8.0, 12.0))
+
+        fl = _flare_amount(x0)
+        thick = BRACE_THICKNESS + fl * FLARE_EXTRA_Y * 2.0  # both cheeks
+        height = BRACE_HEIGHT + fl * FLARE_EXTRA_Z
+        loop = _smooth_stadium_loop(y_cen, z_bot, thick, height, N_LOOP)
+        loop = _order_from_bottom(loop)
         sections.append(
             {
-                "x_mm": round(xa, 4),
-                "y_aft": y_aft,
-                "y_fwd": y_fwd,
-                "z_bottom": float(z_bots[i]),
-                "y_center": float(y_smooth[i]),
-                "source": meta[xa]["source"] + "+sym+ysmooth",
-                "loop_yz": [[round(float(y), 4), round(float(z), 4)] for y, z in avg],
+                "x_mm": round(float(x0), 4),
+                "y_aft": round(float(loop[:, 0].min()), 4),
+                "y_fwd": round(float(loop[:, 0].max()), 4),
+                "z_bottom": round(z_bot, 4),
+                "y_center": round(y_cen, 4),
+                "thickness_mm": round(thick, 4),
+                "height_mm": round(height, 4),
+                "flare": round(fl, 4),
+                "source": "smooth_stadium+flare" if fl > 0 else "smooth_stadium",
+                "loop_yz": [[round(float(y), 4), round(float(z), 4)] for y, z in loop],
             }
         )
     sections.sort(key=lambda s: s["x_mm"])
@@ -269,14 +203,12 @@ def build_sections(cloud: np.ndarray, glove: np.ndarray) -> list[dict]:
 
 
 def _preview_stl(sections: list[dict], path: Path) -> None:
-    """Thin triangular tube through section loops for visual check (not a solid)."""
     rings = []
     for s in sections:
         loop = np.asarray(s["loop_yz"], dtype=float)
         x = s["x_mm"]
         rings.append(np.column_stack([np.full(len(loop), x), loop[:, 0], loop[:, 1]]))
-    verts = []
-    faces = []
+    verts, faces = [], []
     for i in range(len(rings) - 1):
         a, b = rings[i], rings[i + 1]
         n = len(a)
@@ -292,37 +224,27 @@ def _preview_stl(sections: list[dict], path: Path) -> None:
 
 
 def main() -> None:
-    if not OBJ.exists():
-        raise SystemExit(f"missing OBJ: {OBJ} — unzip inputs/scan/kiri_dimensioned.zip first")
-    env = json.loads(ENV.read_text())
-    ax = np.array(env["axle_in_scan_mm"], dtype=float)
-    mesh = trimesh.load(OBJ, force="mesh")
-    verts = np.asarray(mesh.vertices) * 1000.0
-    cloud = _part_frame(verts, ax)
-
-    if GLOVE.exists():
-        glove = np.asarray(json.loads(GLOVE.read_text())["surface_xyz"], dtype=float)
-    else:
-        # Fallback: min-Z grid in brace band
-        region = (
-            (np.abs(cloud[:, 0]) < 40)
-            & (np.abs(cloud[:, 1]) < 16)
-            & (cloud[:, 2] > 328)
-            & (cloud[:, 2] < 360)
-        )
-        glove = cloud[region]
-
-    sections = build_sections(cloud, glove)
+    cloud = _load_denoised_cloud()
+    sections = build_sections(cloud)
+    mid = [s for s in sections if abs(s["x_mm"]) <= FLARE_START_X]
+    ends = [s for s in sections if abs(s["x_mm"]) >= FLARE_END_X - 0.1]
+    mid_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in mid])) if mid else 0.0
+    end_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in ends])) if ends else 0.0
     out = {
         "frame": "part_axle",
-        "source": "inputs/scan/kiri_raw/3DModel.obj ×1000",
-        "axle_in_scan_mm": ax.tolist(),
-        "transform": "part_X=scan_X-ax; part_Y=scan_Z-az; part_Z=scan_Y-ay",
-        "method": "closed YZ loops from OBJ hull, scaled to calipers, underside-pinned, L/R sym",
+        "source": str(SMOOTH_MESH.relative_to(ROOT)) if SMOOTH_MESH.exists() else "brace_glove.json",
+        "method": "smooth_stadium_C from denoised underside + stay-end flares",
         "BRACE_HEIGHT_mm": BRACE_HEIGHT,
         "BRACE_THICKNESS_mm": BRACE_THICKNESS,
         "BRACE_HEIGHT_source": "EST calipers.yaml",
         "BRACE_THICKNESS_source": "EST calipers.yaml",
+        "FLARE_START_X": FLARE_START_X,
+        "FLARE_END_X": FLARE_END_X,
+        "FLARE_EXTRA_Y": FLARE_EXTRA_Y,
+        "FLARE_EXTRA_Z": FLARE_EXTRA_Z,
+        "mid_y_span_mm": round(mid_span, 3),
+        "end_y_span_mm": round(end_span, 3),
+        "flare_delta_y_mm": round(end_span - mid_span, 3),
         "n_stations": len(sections),
         "n_loop": N_LOOP,
         "sections": sections,
@@ -330,10 +252,10 @@ def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=2))
     _preview_stl(sections, OUT_STL)
-    z0 = [s["z_bottom"] for s in sections]
     print(
         f"wrote {OUT}  stations={len(sections)}  "
-        f"z_bottom={min(z0):.2f}..{max(z0):.2f}  preview={OUT_STL.name}"
+        f"mid_Yspan={mid_span:.2f} end_Yspan={end_span:.2f} "
+        f"flareΔ={end_span - mid_span:.2f}"
     )
 
 

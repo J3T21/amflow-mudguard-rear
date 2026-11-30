@@ -1,0 +1,94 @@
+{
+  "version": "v0.9",
+  "brace": {
+    "stl": "out/brace_ref_v0_9.stl",
+    "step": "out/brace_ref_v0_9.step",
+    "interface_step": "ref/interface_brace.step",
+    "volume_mm3": 16333.0,
+    "bbox_mm": {
+      "min": [
+        -34.0,
+        -1.81,
+        335.02
+      ],
+      "max": [
+        34.0,
+        17.61,
+        360.14
+      ]
+    }
+  },
+  "flare": {
+    "mid_y_span_mm": 10.0,
+    "end_y_span_mm": 18.0,
+    "flare_delta_y_mm": 8.0,
+    "gate_min_delta_mm": 3.0,
+    "pass": true
+  },
+  "deviation": {
+    "gate_mean_mm": 1.5,
+    "gate_band": "denoised_underside",
+    "reference": "brace_band_smooth",
+    "underside": {
+      "n": 44,
+      "mean_err_mm": 1.384,
+      "p50_err_mm": 1.045,
+      "p90_err_mm": 2.952,
+      "max_err_mm": 4.086
+    },
+    "scan_visible_band": {
+      "n": 175,
+      "mean_err_mm": 1.835,
+      "p50_err_mm": 1.576,
+      "p90_err_mm": 3.796,
+      "max_err_mm": 4.84
+    },
+    "raw_obj_underside": {
+      "n": 44,
+      "mean_err_mm": 1.352,
+      "p50_err_mm": 1.098,
+      "p90_err_mm": 3.319,
+      "max_err_mm": 3.987
+    },
+    "mean_err_mm": 1.384,
+    "p50_err_mm": 1.045,
+    "p90_err_mm": 2.952,
+    "pass": true
+  },
+  "glove": {
+    "stl": "out/brace_glove_v0_9.stl",
+    "step": "out/brace_glove_v0_9.step",
+    "volume_mm3": 6183.4,
+    "method": "shapely_buffer_organic",
+    "params": {
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "OPEN_TOP_FRAC": 0.55,
+      "X_TRIM": 34.0
+    },
+    "sanity": {
+      "brep_volume_mm3": 6183.4,
+      "open_edges": 0,
+      "open_top": true,
+      "z_cut": 348.837,
+      "glove_bbox_mm": {
+        "min": [
+          -34.0,
+          -4.81,
+          332.04
+        ],
+        "max": [
+          34.0,
+          20.63,
+          348.84
+        ]
+      },
+      "underside_to_glove_mean_mm": 0.57,
+      "underside_to_glove_p50_mm": 0.59,
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "pass": true
+    }
+  },
+  "status": "PASS"
+}

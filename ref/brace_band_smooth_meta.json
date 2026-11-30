@@ -1,0 +1,22 @@
+{
+  "frame": "part_axle",
+  "source": "ref/scan_clean.stl",
+  "output": "ref/brace_band_smooth.stl",
+  "method": "crop_brace_band + vertex_smooth_only",
+  "voxel_mm": 0.7,
+  "smooth_iters": 8,
+  "crop": {
+    "x_half": 40.0,
+    "y": [
+      -18.0,
+      22.0
+    ],
+    "z": [
+      328.0,
+      365.0
+    ]
+  },
+  "n_verts_before_remesh": 716,
+  "n_verts_after": 716,
+  "note": "reference only \u2014 never print or boolean"
+}

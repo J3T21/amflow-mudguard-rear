@@ -19,6 +19,7 @@ joints/work/*.stl
 !inputs/scan_raw.stl
 !inputs/scan/scan_mm.stl
 !ref/scan_clean.stl
+!ref/brace_band_smooth.stl
 !out/guard_*.stl
 !out/brace_*.stl
 !joints/out/coupon_*.stl

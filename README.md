@@ -1,5 +1,17 @@
 # amflow_pr_rear_mudguard
 
+## Current revision — v0.9 (smooth C brace + stay flares)
+
+Denoised brace-band scan → one smooth stadium C lofted along X, with slight
+end flares at the seatstay junctions. Open-top wrap glove (no zip holes).
+
+```bash
+blender -b --python model/blender_brace_denoise.py   # → ref/brace_band_smooth.stl
+.venv/bin/python model/extract_brace_solid.py
+.venv/bin/python model/brace_ref.py                  # → out/brace_{ref,glove}_v0_9.stl
+```
+
+
 ## Current revision — v0.8 (brace solid + open-top wrap glove)
 
 Stop mudguard. Reconstruct the horizontal seatstay brace from the KIRI OBJ as a

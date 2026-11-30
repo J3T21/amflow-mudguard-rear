@@ -1,9 +1,9 @@
-"""v0.8 — CAD brace solid from OBJ sections, then open-top wrap glove.
+"""v0.9 — Smooth C brace from denoised sections + stay flares + open-top glove.
 
-1. Loft ref/sections/brace_sections.json → brace solid
-2. Export ref/interface_brace.step + out/brace_ref_v0_8.stl
-3. Deviation vs OBJ crop → fit/brace_ref_v0_8.json (gate mean ≤ 1.5 mm)
-4. Glove = loft(outer) − loft(inner), top cut open → out/brace_glove_v0_8.{stl,step}
+1. Loft ref/sections/brace_sections.json → brace solid (smooth stadium + flares)
+2. Export ref/interface_brace.step + out/brace_ref_v0_9.stl
+3. Deviation vs denoised underside → fit/brace_ref_v0_9.json (gate mean ≤ 1.5 mm)
+4. Glove = loft(outer) − loft(inner), top cut open → out/brace_glove_v0_9.{stl,step}
 
 No mudguard. No zip-tie holes.
 """
@@ -30,18 +30,20 @@ ROOT = Path(__file__).resolve().parents[1]
 SECTIONS = ROOT / "ref" / "sections" / "brace_sections.json"
 ENV = ROOT / "ref" / "sections" / "molded_envelope.json"
 OBJ = ROOT / "inputs" / "scan" / "kiri_raw" / "3DModel.obj"
+SMOOTH_MESH = ROOT / "ref" / "brace_band_smooth.stl"
 OUT_DIR = ROOT / "out"
 REF_STEP = ROOT / "ref" / "interface_brace.step"
-FIT = ROOT / "fit" / "brace_ref_v0_8.json"
+FIT = ROOT / "fit" / "brace_ref_v0_9.json"
 
-VERSION = "v0.8"
+VERSION = "v0.9"
 
 SOCK_GAP = 0.6  # EST heli-tape / print clearance
 SOCK_WALL = 2.4  # EST wrap wall thickness
 OPEN_TOP_FRAC = 0.55  # cut above this fraction of brace height (semi-open top)
-X_TRIM = 30.0  # glove X half-span between stays
+X_TRIM = 34.0  # SCAN — wrap flared ends (half brace_width_across_stays)
 # Scan-visible height above underside (photogrammetry rarely sees full top)
 SCAN_VISIBLE_H = 14.0
+FLARE_DELTA_MIN = 3.0  # mm — end Y-span must exceed mid by this
 
 
 def _load_sections() -> list[dict]:
@@ -112,15 +114,27 @@ def _export_mesh(part, path: Path) -> trimesh.Trimesh:
     return trimesh.load(path, force="mesh")
 
 
-def deviation_vs_obj(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
-    """OBJ samples → distance to CAD. Gate on underside (mating face) mean ≤ 1.5 mm."""
+def _part_cloud_from_smooth_or_obj() -> tuple[np.ndarray, str]:
+    """Prefer denoised brace band; fall back to raw OBJ."""
+    if SMOOTH_MESH.exists() and SMOOTH_MESH.stat().st_size > 2000:
+        mesh = trimesh.load(SMOOTH_MESH, force="mesh")
+        return np.asarray(mesh.vertices, dtype=float), "brace_band_smooth"
     if not OBJ.exists():
-        return {"pass": False, "reason": "missing OBJ"}
+        raise FileNotFoundError("missing smooth mesh and OBJ")
     env = json.loads(ENV.read_text())
     ax = np.array(env["axle_in_scan_mm"], dtype=float)
     raw = trimesh.load(OBJ, force="mesh")
     v = np.asarray(raw.vertices) * 1000.0
     p = np.column_stack([v[:, 0] - ax[0], v[:, 2] - ax[2], v[:, 1] - ax[1]])
+    return p, "raw_obj"
+
+
+def deviation_vs_scan(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
+    """Denoised underside → CAD. Gate mean ≤ 1.5 mm. Also report raw OBJ if present."""
+    try:
+        p, src = _part_cloud_from_smooth_or_obj()
+    except FileNotFoundError:
+        return {"pass": False, "reason": "missing scan"}
 
     under = np.zeros(len(p), dtype=bool)
     band = np.zeros(len(p), dtype=bool)
@@ -137,16 +151,15 @@ def deviation_vs_obj(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
 
     def _stats(cloud: np.ndarray) -> dict:
         if len(cloud) < 15:
-            return {"n": int(len(cloud)), "mean_err_mm": None, "pass": False}
+            return {"n": int(len(cloud)), "mean_err_mm": None}
         rng = np.random.default_rng(0)
         if len(cloud) > 600:
             cloud = cloud[rng.choice(len(cloud), 600, replace=False)]
         _c, dist, _t = trimesh.proximity.ProximityQuery(brace_mesh).on_surface(cloud)
         dist = np.abs(np.asarray(dist, dtype=float))
-        mean = float(dist.mean())
         return {
             "n": int(len(cloud)),
-            "mean_err_mm": round(mean, 3),
+            "mean_err_mm": round(float(dist.mean()), 3),
             "p50_err_mm": round(float(np.percentile(dist, 50)), 3),
             "p90_err_mm": round(float(np.percentile(dist, 90)), 3),
             "max_err_mm": round(float(dist.max()), 3),
@@ -154,19 +167,55 @@ def deviation_vs_obj(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
 
     u = _stats(p[under])
     b = _stats(p[band])
-    # Primary gate: underside mating face
     gate = 1.5
     u_mean = u.get("mean_err_mm")
     passed = u_mean is not None and u_mean <= gate
+
+    raw_info = None
+    if src != "raw_obj" and OBJ.exists():
+        env = json.loads(ENV.read_text())
+        ax = np.array(env["axle_in_scan_mm"], dtype=float)
+        raw = trimesh.load(OBJ, force="mesh")
+        v = np.asarray(raw.vertices) * 1000.0
+        pr = np.column_stack([v[:, 0] - ax[0], v[:, 2] - ax[2], v[:, 1] - ax[1]])
+        under_r = np.zeros(len(pr), dtype=bool)
+        for s in sections:
+            x0 = float(s["x_mm"])
+            if abs(x0) > X_TRIM + 2:
+                continue
+            y_cen = float(s["y_center"])
+            z_bot = float(s["z_bottom"])
+            half = 0.5 * (float(s["y_fwd"]) - float(s["y_aft"])) + 1.2
+            near = (np.abs(pr[:, 0] - x0) < 2.2) & (np.abs(pr[:, 1] - y_cen) < half)
+            under_r |= near & (pr[:, 2] >= z_bot - 1.0) & (pr[:, 2] <= z_bot + 2.5)
+        raw_info = _stats(pr[under_r])
+
     return {
         "gate_mean_mm": gate,
-        "gate_band": "underside",
+        "gate_band": "denoised_underside",
+        "reference": src,
         "underside": u,
         "scan_visible_band": b,
+        "raw_obj_underside": raw_info,
         "mean_err_mm": u_mean,
         "p50_err_mm": u.get("p50_err_mm"),
         "p90_err_mm": u.get("p90_err_mm"),
         "pass": bool(passed),
+    }
+
+
+def flare_check(sections: list[dict]) -> dict:
+    mid = [s for s in sections if abs(float(s["x_mm"])) <= 22.0]
+    ends = [s for s in sections if abs(float(s["x_mm"])) >= 33.0]
+    mid_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in mid])) if mid else 0.0
+    end_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in ends])) if ends else 0.0
+    delta = end_span - mid_span
+    return {
+        "mid_y_span_mm": round(mid_span, 3),
+        "end_y_span_mm": round(end_span, 3),
+        "flare_delta_y_mm": round(delta, 3),
+        "gate_min_delta_mm": FLARE_DELTA_MIN,
+        "pass": bool(delta >= FLARE_DELTA_MIN),
     }
 
 
@@ -294,9 +343,15 @@ def main() -> None:
         f"→ {brace_stl.name} + {REF_STEP.name}"
     )
 
-    dev = deviation_vs_obj(brace_mesh, sections)
+    flare = flare_check(sections)
     print(
-        f"  deviation mean={dev.get('mean_err_mm')} "
+        f"  flare mid_Y={flare['mid_y_span_mm']} end_Y={flare['end_y_span_mm']} "
+        f"Δ={flare['flare_delta_y_mm']} pass={flare['pass']}"
+    )
+
+    dev = deviation_vs_scan(brace_mesh, sections)
+    print(
+        f"  deviation ({dev.get('reference')}) mean={dev.get('mean_err_mm')} "
         f"p90={dev.get('p90_err_mm')} pass={dev.get('pass')}"
     )
     if not dev.get("pass"):
@@ -326,6 +381,7 @@ def main() -> None:
                 "max": [round(float(c), 2) for c in bb.max],
             },
         },
+        "flare": flare,
         "deviation": dev,
         "glove": {
             "stl": str(glove_stl.relative_to(ROOT)),
@@ -340,7 +396,11 @@ def main() -> None:
             },
             "sanity": sanity,
         },
-        "status": "PASS" if dev.get("pass") and sanity.get("pass") else "FAIL",
+        "status": (
+            "PASS"
+            if dev.get("pass") and sanity.get("pass") and flare.get("pass")
+            else "FAIL"
+        ),
     }
     FIT.parent.mkdir(parents=True, exist_ok=True)
     FIT.write_text(json.dumps(report, indent=2, default=float))
