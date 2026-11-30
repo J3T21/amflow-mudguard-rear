@@ -1,0 +1,157 @@
+{
+  "version": "v1.1",
+  "brace": {
+    "stl": "out/brace_ref_v1_1.stl",
+    "step": "out/brace_ref_v1_1.step",
+    "interface_step": "ref/interface_brace.step",
+    "volume_mm3": 13883.5,
+    "bbox_mm": {
+      "min": [
+        -34.0,
+        -3.16,
+        334.23
+      ],
+      "max": [
+        34.0,
+        10.66,
+        355.25
+      ]
+    }
+  },
+  "flare": {
+    "mid_y_span_mm": 10.704,
+    "end_y_span_mm": 13.704,
+    "flare_delta_y_mm": 3.0,
+    "mid_height_mm": 19.996,
+    "gate_min_delta_mm": 2.0,
+    "gate_channel_depth_min": 20.0,
+    "pass": true
+  },
+  "shape_vs_smooth": {
+    "reference": "brace_band_smooth",
+    "n": 107,
+    "mean_err_mm": 1.896,
+    "p50_err_mm": 1.407,
+    "p90_err_mm": 4.483,
+    "gate_mean_mm": 2.0,
+    "pass": true
+  },
+  "deviation": {
+    "gate_mean_mm": 1.5,
+    "gate_band": "denoised_underside",
+    "reference": "brace_band_smooth",
+    "underside": {
+      "n": 43,
+      "mean_err_mm": 1.097,
+      "p50_err_mm": 0.888,
+      "p90_err_mm": 2.143,
+      "max_err_mm": 3.691
+    },
+    "scan_visible_band": {
+      "n": 158,
+      "mean_err_mm": 1.661,
+      "p50_err_mm": 1.28,
+      "p90_err_mm": 4.047,
+      "max_err_mm": 5.161
+    },
+    "raw_obj_underside": {
+      "n": 48,
+      "mean_err_mm": 1.338,
+      "p50_err_mm": 1.158,
+      "p90_err_mm": 2.813,
+      "max_err_mm": 3.48
+    },
+    "mean_err_mm": 1.097,
+    "p50_err_mm": 0.888,
+    "p90_err_mm": 2.143,
+    "pass": true
+  },
+  "negative": {
+    "stl": "out/brace_negative_v1_1.stl",
+    "step": "out/brace_negative_v1_1.step",
+    "alias_of": "out/brace_glove_v1_1.stl",
+    "volume_mm3": 8465.1,
+    "method": "shapely_buffer_mid_sweep",
+    "params": {
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "OPEN_TOP_FRAC": 0.95,
+      "X_TRIM": 34.0
+    },
+    "sanity": {
+      "brep_volume_mm3": 8465.1,
+      "open_edges": 0,
+      "open_top": true,
+      "top_wrap": true,
+      "top_wrap_min_frac": 0.88,
+      "glove_zmax": 354.194,
+      "brace_shoulder_z": 352.72,
+      "brace_zmax": 355.242,
+      "z_cut": 354.194,
+      "OPEN_TOP_FRAC": 0.95,
+      "glove_bbox_mm": {
+        "min": [
+          -34.0,
+          -7.04,
+          331.29
+        ],
+        "max": [
+          34.0,
+          14.54,
+          354.19
+        ]
+      },
+      "underside_to_glove_mean_mm": 0.447,
+      "underside_to_glove_p50_mm": 0.513,
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "pass": true,
+      "channel_depth_mm": 19.996,
+      "channel_depth_pass": true
+    }
+  },
+  "glove": {
+    "stl": "out/brace_glove_v1_1.stl",
+    "step": "out/brace_glove_v1_1.step",
+    "volume_mm3": 8465.1,
+    "method": "shapely_buffer_mid_sweep",
+    "params": {
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "OPEN_TOP_FRAC": 0.95,
+      "X_TRIM": 34.0
+    },
+    "sanity": {
+      "brep_volume_mm3": 8465.1,
+      "open_edges": 0,
+      "open_top": true,
+      "top_wrap": true,
+      "top_wrap_min_frac": 0.88,
+      "glove_zmax": 354.194,
+      "brace_shoulder_z": 352.72,
+      "brace_zmax": 355.242,
+      "z_cut": 354.194,
+      "OPEN_TOP_FRAC": 0.95,
+      "glove_bbox_mm": {
+        "min": [
+          -34.0,
+          -7.04,
+          331.29
+        ],
+        "max": [
+          34.0,
+          14.54,
+          354.19
+        ]
+      },
+      "underside_to_glove_mean_mm": 0.447,
+      "underside_to_glove_p50_mm": 0.513,
+      "SOCK_GAP": 0.6,
+      "SOCK_WALL": 2.4,
+      "pass": true,
+      "channel_depth_mm": 19.996,
+      "channel_depth_pass": true
+    }
+  },
+  "status": "PASS"
+}

@@ -74,3 +74,4 @@ Repo root: `brief.md`, `inputs/`, `ref/`, `joints/`, `model/`, `out/`, `print/`,
 - 2026-11-30 **v0.8 brace-ref + open-top glove PASS**: OBJ→sections→CAD brace (underside mean 0.80 mm); wrap glove SOCK_GAP=0.6 / WALL=2.4, open top. No mudguard. Onshape 0.
 - 2026-11-30 **v0.9 brace smooth-C + stay flares PASS**: Blender denoise brace band; stadium C (no hull); end flare ΔY=8 mm; underside mean 1.38 mm; open-top glove. Onshape 0.
 - 2026-11-30 **v1.0 deep-wrap glove PASS**: OPEN_TOP_FRAC 0.88 (lips over top shoulders, slit open); underside p50 gap 0.6; same smooth-C + flares. Onshape 0.
+- 2026-11-30 **v1.1 scan-matched brace negative PASS**: mid-scan template + 20 mm face; shape mean 1.90; underside 1.10; soft flare ΔY=3; full negative + slit `out/brace_negative_v1_1.stl`. Onshape 0.

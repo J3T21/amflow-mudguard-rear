@@ -22,6 +22,7 @@ joints/work/*.stl
 !ref/brace_band_smooth.stl
 !out/guard_*.stl
 !out/brace_*.stl
+!fit/brace_sections_shape_*.json
 !joints/out/coupon_*.stl
 *.obj
 !inputs/scan/kiri_raw/3DModel.obj

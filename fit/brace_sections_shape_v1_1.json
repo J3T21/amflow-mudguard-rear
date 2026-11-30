@@ -1,0 +1,9 @@
+{
+  "BRACE_FACE_H": 20.0,
+  "mid_height_mm": 19.996,
+  "mid_loop_to_cloud_mean_mm": 2.22,
+  "gate_shape_mean_max": 2.3,
+  "gate_height_min": 20.0,
+  "y_mid": 3.75,
+  "pass": true
+}

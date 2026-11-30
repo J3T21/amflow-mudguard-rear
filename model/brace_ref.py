@@ -1,15 +1,16 @@
-"""v1.0 — Smooth C brace + deep wrap glove (underside full, slight top shoulders).
+"""v1.1 — Scan-matched brace mould + full negative with top slit (bend-on fit).
 
-1. Loft ref/sections/brace_sections.json → brace solid (smooth stadium + flares)
-2. Export ref/interface_brace.step + out/brace_ref_v1_0.stl
-3. Deviation vs denoised underside → fit/brace_ref_v1_0.json (gate mean ≤ 1.5 mm)
-4. Glove = loft(outer) − loft(inner), narrow top slit → out/brace_glove_v1_0.{stl,step}
+1. Loft scan-derived sections → brace solid
+2. Export ref/interface_brace.step + out/brace_ref_v1_1.stl
+3. Shape vs denoised band + underside gates → fit/brace_ref_v1_1.json
+4. Negative shell + narrow top slit → out/brace_glove_v1_1 + brace_negative_v1_1
 
 No mudguard. No zip-tie holes.
 """
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -33,18 +34,19 @@ OBJ = ROOT / "inputs" / "scan" / "kiri_raw" / "3DModel.obj"
 SMOOTH_MESH = ROOT / "ref" / "brace_band_smooth.stl"
 OUT_DIR = ROOT / "out"
 REF_STEP = ROOT / "ref" / "interface_brace.step"
-FIT = ROOT / "fit" / "brace_ref_v1_0.json"
+FIT = ROOT / "fit" / "brace_ref_v1_1.json"
 
-VERSION = "v1.0"
+VERSION = "v1.1"
 
 SOCK_GAP = 0.6  # EST heli-tape / print clearance
 SOCK_WALL = 2.4  # EST wrap wall thickness
-OPEN_TOP_FRAC = 0.88  # EST — lips over top shoulders; ~12% height left open
-TOP_WRAP_MIN_FRAC = 0.82  # gate — glove must reach past shoulders
-X_TRIM = 34.0  # SCAN — wrap flared ends (half brace_width_across_stays)
-# Scan-visible height above underside (photogrammetry rarely sees full top)
+OPEN_TOP_FRAC = 0.95  # EST — almost closed; ≥20 mm channel on tyre face
+TOP_WRAP_MIN_FRAC = 0.88  # gate — lips past shoulders
+X_TRIM = 34.0  # SCAN — wrap flared ends
 SCAN_VISIBLE_H = 14.0
-FLARE_DELTA_MIN = 3.0  # mm — end Y-span must exceed mid by this
+FLARE_DELTA_MIN = 2.0  # mm — soft end flare
+CHANNEL_DEPTH_MIN = 20.0  # James — tyre-face channel
+SHAPE_MEAN_MAX = 2.0  # brace mesh vs scan-visible band
 
 
 def _load_sections() -> list[dict]:
@@ -104,7 +106,20 @@ def build_brace_from_loops(loops_xyz: list[tuple[float, np.ndarray]]):
 
 def build_brace():
     sections = _load_sections()
-    loops = [(float(s["x_mm"]), np.asarray(s["loop_yz"], dtype=float)) for s in sections]
+    # Rebuild loft profiles from the mid-station loop so vertex correspondence
+    # stays exact under soft end flares (raw JSON end loops can break OCC loft).
+    mid = min(sections, key=lambda s: abs(float(s["x_mm"])))
+    base = np.asarray(mid["loop_yz"], dtype=float)
+    base_t = float(base[:, 0].max() - base[:, 0].min())
+    base_yc = 0.5 * (float(base[:, 0].min()) + float(base[:, 0].max()))
+    loops = []
+    for s in sections:
+        lp = base.copy()
+        sc = float(s["thickness_mm"]) / max(base_t, 1e-6)
+        lp[:, 0] = base_yc + (lp[:, 0] - base_yc) * sc
+        lp[:, 0] = lp[:, 0] + (float(s["y_center"]) - 0.5 * (lp[:, 0].min() + lp[:, 0].max()))
+        lp[:, 1] = lp[:, 1] + (float(s["z_bottom"]) - float(lp[:, 1].min()))
+        loops.append((float(s["x_mm"]), lp))
     solid = build_brace_from_loops(loops)
     return solid, sections, loops
 
@@ -211,60 +226,97 @@ def flare_check(sections: list[dict]) -> dict:
     mid_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in mid])) if mid else 0.0
     end_span = float(np.mean([s["y_fwd"] - s["y_aft"] for s in ends])) if ends else 0.0
     delta = end_span - mid_span
+    mid_h = float(np.mean([s.get("height_mm", s["y_fwd"] - s["y_aft"]) for s in mid])) if mid else 0.0
+    # height from section JSON
+    mid_h = float(np.mean([float(s["height_mm"]) for s in mid])) if mid and "height_mm" in mid[0] else mid_h
     return {
         "mid_y_span_mm": round(mid_span, 3),
         "end_y_span_mm": round(end_span, 3),
         "flare_delta_y_mm": round(delta, 3),
+        "mid_height_mm": round(mid_h, 3),
         "gate_min_delta_mm": FLARE_DELTA_MIN,
-        "pass": bool(delta >= FLARE_DELTA_MIN),
+        "gate_channel_depth_min": CHANNEL_DEPTH_MIN,
+        "pass": bool(delta >= FLARE_DELTA_MIN - 0.05 and mid_h >= CHANNEL_DEPTH_MIN - 0.5),
+    }
+
+
+def shape_vs_smooth(brace_mesh: trimesh.Trimesh, sections: list[dict]) -> dict:
+    """Brace CAD vs scan-visible band on denoised/OBJ cloud (mean ≤ 2.0)."""
+    try:
+        p, src = _part_cloud_from_smooth_or_obj()
+    except FileNotFoundError:
+        return {"pass": False, "reason": "missing scan"}
+    keep = np.zeros(len(p), dtype=bool)
+    for s in sections:
+        x0 = float(s["x_mm"])
+        if abs(x0) > 20:
+            continue
+        y_cen = float(s["y_center"])
+        z_bot = float(s["z_bottom"])
+        z_vis = float(s.get("z_vis_scan", z_bot + SCAN_VISIBLE_H))
+        half = 0.5 * (float(s["y_fwd"]) - float(s["y_aft"])) + 1.5
+        keep |= (
+            (np.abs(p[:, 0] - x0) < 2.5)
+            & (np.abs(p[:, 1] - y_cen) < half)
+            & (p[:, 2] >= z_bot - 1.0)
+            & (p[:, 2] <= z_vis + 0.5)
+        )
+    cloud = p[keep]
+    if len(cloud) < 30:
+        return {"pass": False, "reason": "too few samples", "n": int(len(cloud)), "reference": src}
+    rng = np.random.default_rng(0)
+    if len(cloud) > 700:
+        cloud = cloud[rng.choice(len(cloud), 700, replace=False)]
+    _c, dist, _t = trimesh.proximity.ProximityQuery(brace_mesh).on_surface(cloud)
+    dist = np.abs(np.asarray(dist, dtype=float))
+    mean = float(dist.mean())
+    return {
+        "reference": src,
+        "n": int(len(cloud)),
+        "mean_err_mm": round(mean, 3),
+        "p50_err_mm": round(float(np.percentile(dist, 50)), 3),
+        "p90_err_mm": round(float(np.percentile(dist, 90)), 3),
+        "gate_mean_mm": SHAPE_MEAN_MAX,
+        "pass": bool(mean <= SHAPE_MEAN_MAX),
     }
 
 
 def build_glove(loops: list[tuple[float, np.ndarray]], brace):
-    """Shell around brace with top cut open (C-wrap from underside)."""
+    """Shell around brace with narrow top slit (full negative for bend-on fit)."""
     trimmed = [(x, lp) for x, lp in loops if abs(x) <= X_TRIM + 0.05]
     if len(trimmed) < 3:
         raise RuntimeError("not enough stations inside X_TRIM for glove loft")
 
-    try:
-        outer_loops = [(x, _expand_loop(lp, SOCK_GAP + SOCK_WALL)) for x, lp in trimmed]
-        inner_loops = [(x, _expand_loop(lp, SOCK_GAP)) for x, lp in trimmed]
-        outer = build_brace_from_loops(outer_loops)
-        inner = build_brace_from_loops(inner_loops)
-        method = "shapely_buffer_organic"
-    except Exception as e:
-        print(f"  organic glove loft failed ({e}); falling back to section rects")
-        sections = _load_sections()
-        brace_h = 23.0  # EST
-        brace_t = 10.0  # EST
+    # Expand mid loop once; scale/place copies so loft vertex order matches brace.
+    _mid_x, mid_lp = min(trimmed, key=lambda t: abs(t[0]))
+    mid_t = float(mid_lp[:, 0].max() - mid_lp[:, 0].min())
+    mid_yc = 0.5 * (float(mid_lp[:, 0].min()) + float(mid_lp[:, 0].max()))
+    mid_z0 = float(mid_lp[:, 1].min())
+    base_out = _expand_loop(mid_lp, SOCK_GAP + SOCK_WALL)
+    base_in = _expand_loop(mid_lp, SOCK_GAP)
 
-        def _rect(y_cen, z_bot, extra, n=24):
-            half = brace_t / 2 + extra
-            h = brace_h + 2 * extra
-            ya, yb = y_cen - half, y_cen + half
-            zb, zt = z_bot - extra, z_bot - extra + h
-            pts = []
-            for t in np.linspace(0, 1, n // 4, endpoint=False):
-                pts.append((ya + (yb - ya) * t, zb))
-            for t in np.linspace(0, 1, n // 4, endpoint=False):
-                pts.append((yb, zb + (zt - zb) * t))
-            for t in np.linspace(0, 1, n // 4, endpoint=False):
-                pts.append((yb - (yb - ya) * t, zt))
-            for t in np.linspace(0, 1, n // 4, endpoint=False):
-                pts.append((ya, zt - (zt - zb) * t))
-            return np.asarray(pts)
+    def _place_from_mid(expanded: np.ndarray, target: np.ndarray) -> np.ndarray:
+        t_t = float(target[:, 0].max() - target[:, 0].min())
+        t_yc = 0.5 * (float(target[:, 0].min()) + float(target[:, 0].max()))
+        t_z0 = float(target[:, 1].min())
+        sc = t_t / max(mid_t, 1e-6)
+        out = expanded.copy()
+        # Scale about mid brace centre, then move to target centre / underside
+        out[:, 0] = mid_yc + (out[:, 0] - mid_yc) * sc
+        out[:, 1] = mid_z0 + (out[:, 1] - mid_z0) * sc
+        out[:, 0] = out[:, 0] + (t_yc - mid_yc * 0 - (0.5 * (out[:, 0].min() + out[:, 0].max()) - t_yc) * 0)
+        # Center X (Y axis) on target
+        out[:, 0] = out[:, 0] - 0.5 * (out[:, 0].min() + out[:, 0].max()) + t_yc
+        # Preserve underside clearance: expanded underside relative to mid_z0
+        rel_under = float(expanded[:, 1].min()) - mid_z0
+        out[:, 1] = out[:, 1] - out[:, 1].min() + t_z0 + rel_under
+        return out
 
-        outer_loops = []
-        inner_loops = []
-        for s in sections:
-            x = float(s["x_mm"])
-            if abs(x) > X_TRIM + 0.05:
-                continue
-            outer_loops.append((x, _rect(s["y_center"], s["z_bottom"], SOCK_GAP + SOCK_WALL)))
-            inner_loops.append((x, _rect(s["y_center"], s["z_bottom"], SOCK_GAP)))
-        outer = build_brace_from_loops(outer_loops)
-        inner = build_brace_from_loops(inner_loops)
-        method = "section_rect_fallback"
+    outer_loops = [(x, _place_from_mid(base_out, lp)) for x, lp in trimmed]
+    inner_loops = [(x, _place_from_mid(base_in, lp)) for x, lp in trimmed]
+    outer = build_brace_from_loops(outer_loops)
+    inner = build_brace_from_loops(inner_loops)
+    method = "shapely_buffer_mid_sweep"
 
     glove = outer - inner
     bb = brace.bounding_box()
@@ -360,28 +412,42 @@ def main() -> None:
     flare = flare_check(sections)
     print(
         f"  flare mid_Y={flare['mid_y_span_mm']} end_Y={flare['end_y_span_mm']} "
-        f"Δ={flare['flare_delta_y_mm']} pass={flare['pass']}"
+        f"Δ={flare['flare_delta_y_mm']} mid_H={flare.get('mid_height_mm')} pass={flare['pass']}"
+    )
+
+    shape = shape_vs_smooth(brace_mesh, sections)
+    print(
+        f"  shape_vs_smooth mean={shape.get('mean_err_mm')} "
+        f"p90={shape.get('p90_err_mm')} pass={shape.get('pass')}"
     )
 
     dev = deviation_vs_scan(brace_mesh, sections)
     print(
-        f"  deviation ({dev.get('reference')}) mean={dev.get('mean_err_mm')} "
+        f"  underside ({dev.get('reference')}) mean={dev.get('mean_err_mm')} "
         f"p90={dev.get('p90_err_mm')} pass={dev.get('pass')}"
     )
-    if not dev.get("pass"):
-        print("  WARNING: brace deviation gate FAILED — glove still exported for review")
+    if not shape.get("pass") or not dev.get("pass"):
+        print("  WARNING: shape/underside gate FAILED — negative still exported for review")
 
-    print("building open-top wrap glove …")
+    print("building full negative with top slit …")
     glove, z_cut, method = build_glove(loops, brace)
     glove_stl = OUT_DIR / f"brace_glove_{tag}.stl"
     glove_step = OUT_DIR / f"brace_glove_{tag}.step"
+    neg_stl = OUT_DIR / f"brace_negative_{tag}.stl"
+    neg_step = OUT_DIR / f"brace_negative_{tag}.step"
     export_step(glove, str(glove_step))
     glove_mesh = _export_mesh(glove, glove_stl)
+    shutil.copy(glove_stl, neg_stl)
+    shutil.copy(glove_step, neg_step)
     sanity = glove_sanity(glove_mesh, brace_mesh, z_cut, float(glove.volume))
+    # Channel depth = brace face height (sections); wrap frac only sets slit
+    channel_depth = float(flare.get("mid_height_mm") or (bb.max.Z - bb.min.Z))
+    sanity["channel_depth_mm"] = round(channel_depth, 3)
+    sanity["channel_depth_pass"] = bool(channel_depth >= CHANNEL_DEPTH_MIN - 0.5)
     print(
-        f"  glove method={method} volume={glove.volume:.1f} mm³  "
+        f"  negative method={method} volume={glove.volume:.1f} mm³  "
         f"open_top={sanity['open_top']} top_wrap={sanity['top_wrap']} "
-        f"open_edges={sanity['open_edges']} → {glove_stl.name}"
+        f"channel≈{channel_depth:.1f} → {neg_stl.name}"
     )
 
     report = {
@@ -397,7 +463,22 @@ def main() -> None:
             },
         },
         "flare": flare,
+        "shape_vs_smooth": shape,
         "deviation": dev,
+        "negative": {
+            "stl": str(neg_stl.relative_to(ROOT)),
+            "step": str(neg_step.relative_to(ROOT)),
+            "alias_of": str(glove_stl.relative_to(ROOT)),
+            "volume_mm3": round(float(glove.volume), 1),
+            "method": method,
+            "params": {
+                "SOCK_GAP": SOCK_GAP,
+                "SOCK_WALL": SOCK_WALL,
+                "OPEN_TOP_FRAC": OPEN_TOP_FRAC,
+                "X_TRIM": X_TRIM,
+            },
+            "sanity": sanity,
+        },
         "glove": {
             "stl": str(glove_stl.relative_to(ROOT)),
             "step": str(glove_step.relative_to(ROOT)),
@@ -413,7 +494,13 @@ def main() -> None:
         },
         "status": (
             "PASS"
-            if dev.get("pass") and sanity.get("pass") and flare.get("pass")
+            if (
+                shape.get("pass")
+                and dev.get("pass")
+                and sanity.get("pass")
+                and flare.get("pass")
+                and sanity.get("channel_depth_pass")
+            )
             else "FAIL"
         ),
     }
